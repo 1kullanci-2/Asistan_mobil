@@ -110,7 +110,8 @@ object Motor : DinleyiciGeri {
     var panelCevap by mutableStateOf(false)       // panelde güncel cevap kartı gösteriliyor
     val sesKapaliSohbetler = mutableStateListOf<String>()   // kullanıcının hoparlörü kapattığı sohbetler (oturum boyunca)
     private var sorudaDinliyordu = false
-    var kurulumGoster by mutableStateOf(false)    // ilk kurulum ekranı
+    var kurulumGoster by mutableStateOf(false)    // kurulum sihirbazı
+    var kurulumSadeceYeni by mutableStateOf(false) // true: yalnızca daha önce görülmemiş adımlar gösterilir
     var kurulumOran by mutableStateOf(0f)
     @Volatile var onde = false
 
@@ -171,7 +172,14 @@ object Motor : DinleyiciGeri {
         izinYenile()
         // İlk kurulum yalnızca ilk yüklemede gösterilir; modelleri zaten olan eski kurulumlar atlar.
         if (modellerHazir) ayarlar.kurulumTamam = true
-        kurulumGoster = !ayarlar.kurulumTamam
+        // Sihirbaz sürümler boyunca büyür: eski kurulumlar, o zamana kadarki adımları görmüş sayılır; sonradan eklenenler tek tek gösterilir
+        if (!ayarlar.kurulumGocu) {
+            if (ayarlar.kurulumTamam) ayarlar.kurulumGorulen = ayarlar.kurulumGorulen + KurulumAdimlari.ESKILER
+            ayarlar.kurulumGocu = true
+        }
+        val gorulmeyen = KurulumAdimlari.gorulmeyen(ayarlar)
+        kurulumSadeceYeni = ayarlar.kurulumTamam && gorulmeyen.isNotEmpty()
+        kurulumGoster = !ayarlar.kurulumTamam || gorulmeyen.isNotEmpty()
         scope.launch {
             val l = withContext(Dispatchers.IO) { Depo.yukle(ctx) }
             l.forEach { kayitlar[it.id] = it }

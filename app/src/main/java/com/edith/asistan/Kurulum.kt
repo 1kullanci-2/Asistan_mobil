@@ -62,18 +62,39 @@ private val IPUCLARI = listOf(
     "Varsayılan dijital asistan yaparsan güç tuşuyla da açabilirsin."
 )
 
+/**
+ * Sihirbaz adımlarının sırası ve kimlikleri. Her adım gösterildiğinde "görüldü" diye işaretlenir; sonraki sürümlerde
+ * yalnızca görülmemiş adımlar (ör. o sürümde eklenenler) sırayla gösterilir, görülenler atlanır.
+ * Yeni bir adım eklerken TUMU listesine doğru sıraya ekle; ESKILER'e EKLEME.
+ */
+object KurulumAdimlari {
+    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "bildirim", "asistan", "pil", "anahtar", "model")
+    /** Rehber adımından önce var olan adımlar: eski kurulumu bitirmiş kullanıcılar bunları görmüş sayılır. */
+    val ESKILER = setOf("hos", "tanitim", "mik", "bildirim", "asistan", "pil", "anahtar", "model")
+
+    fun gecerli(): List<String> = TUMU.filter { it != "bildirim" || Build.VERSION.SDK_INT >= 33 }
+    fun gorulmeyen(a: Ayarlar): List<String> = gecerli().filter { it !in a.kurulumGorulen }
+}
+
 /** İlk yüklemede bir kez görünür: adım adım karşılama; her izin ve ayarın neden gerektiği açıklanır. */
 @Composable
 fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bildirimAdimi = Build.VERSION.SDK_INT >= 33
-    val adimlar = remember { listOfNotNull("hos", "tanitim", "mik", if (bildirimAdimi) "bildirim" else null, "asistan", "pil", "anahtar", "model") }
+    val adimlar = remember {
+        (if (Motor.kurulumSadeceYeni) KurulumAdimlari.gorulmeyen(Motor.ayarlar) else KurulumAdimlari.gecerli()).ifEmpty { KurulumAdimlari.gecerli() }
+    }
     var adim by remember { mutableIntStateOf(0) }
+    // Gösterilen her adım görüldü olarak işaretlenir
+    LaunchedEffect(adim) { Motor.ayarlar.kurulumGorulen = Motor.ayarlar.kurulumGorulen + adimlar[adim] }
     var ileri by remember { mutableStateOf(true) }
     var anahtar by remember { mutableStateOf(Motor.ayarlar.apiKey) }
     fun git(i: Int) { ileri = i > adim; adim = i.coerceIn(0, adimlar.lastIndex) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp)) {
+        if (Motor.kurulumSadeceYeni) {
+            Text("Yeni eklenenler", Modifier.fillMaxWidth().padding(top = 4.dp), color = SolukKrem, fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp, textAlign = TextAlign.Center)
+        }
         // Üstte adım noktaları
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
             adimlar.indices.forEach { i ->
@@ -85,7 +106,7 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
             }
         }
         // Ses modelleri ilk açılıştan beri arka planda iner; her adımda ince bir çubukla görünür
-        if (adimlar[adim] != "model") {
+        if (adimlar[adim] != "model" && !(Motor.kurulumSadeceYeni && Motor.modellerHazir)) {
             val o by animateFloatAsState(if (Motor.modellerHazir) 1f else Motor.kurulumOran.coerceIn(0f, 1f), tween(300), label = "arka")
             Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Yuzey)) {
@@ -131,6 +152,16 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             if (Motor.asistanSecili) Durum("E.D.I.T.H. varsayılan asistan")
                             else KurulumDugme("Asistan ayarını aç", true) { Motor.ayarAc("asistan") }
                             Aciklama("Varsayılan asistan yapmak istemezsen sorun değil. Yine de başka uygulamaların üstünde kullanmak istersen Ayarlar → Özellikler ve izinler bölümünden “Diğer uygulamaların üzerinde göster” iznini verebilirsin. Bu izni kendiliğinden istemiyoruz.")
+                        }
+                        "rehber" -> {
+                            Simge("panel", Krem, Modifier.size(56.dp))
+                            Text("Rehber ve arama", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                            Aciklama("“Ahmet’i ara” gibi komutlarla kişileri arayabilmem için rehbere erişim gerekir. Rehberin telefonunda kalır, bir yere gönderilmez. Arama izni verirsen arama hemen başlar; vermezsen numara arama ekranında hazır açılır.")
+                            if (Motor.izinRehber && Motor.izinArama) Durum("Rehber ve arama izni verildi")
+                            else KurulumDugme("Rehber ve arama izni ver", true) {
+                                onIzin(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE))
+                            }
+                            Aciklama("İstemezsen sonradan Ayarlar → Özellikler ve izinler bölümünden değiştirebilirsin; telefon komutlarını orada kapatabilirsin de.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))
@@ -179,12 +210,13 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
         val son = adim == adimlar.lastIndex
         val hazir = Motor.modellerHazir
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (son) KurulumDugme(if (hazir) "Başla" else "Yüklenirken bekle", true, etkin = hazir) { Motor.kurulumBitti() }
-            else KurulumDugme(if (adim == 0) "Başlayalım" else "Devam", true) { git(adim + 1) }
+            if (son && adimlar[adim] != "model") KurulumDugme("Tamam", true) { Motor.kurulumBitti() }
+            else if (son) KurulumDugme(if (hazir) "Başla" else "Yüklenirken bekle", true, etkin = hazir) { Motor.kurulumBitti() }
+            else KurulumDugme(if (adim == 0 && adimlar[0] == "hos") "Başlayalım" else "Devam", true) { git(adim + 1) }
             Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (adim > 0) Text("Geri", Modifier.clickable { git(adim - 1) }.padding(10.dp), color = SolukKrem, fontSize = 14.sp) else Spacer(Modifier.width(1.dp))
-                if (son && !hazir) Text("Şimdilik atla", Modifier.clickable { Motor.kurulumBitti() }.padding(10.dp), color = SolukKrem, fontSize = 14.sp)
-                else if (!son && adim > 0) Text("Atla", Modifier.clickable { git(adim + 1) }.padding(10.dp), color = SolukKrem, fontSize = 14.sp)
+                if (son && !hazir && adimlar[adim] == "model") Text("Şimdilik atla", Modifier.clickable { Motor.kurulumBitti() }.padding(10.dp), color = SolukKrem, fontSize = 14.sp)
+                else if (!son && (adim > 0 || adimlar[0] != "hos")) Text("Atla", Modifier.clickable { git(adim + 1) }.padding(10.dp), color = SolukKrem, fontSize = 14.sp)
             }
         }
     }

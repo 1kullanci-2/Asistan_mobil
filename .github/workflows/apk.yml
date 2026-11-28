@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 50
+          fetch-depth: 200
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,6 +55,9 @@ jobs:
           ESKI=$(gh release view son-surum --json body -q .body 2>/dev/null || true)
           ONCE="${{ github.event.before }}"
           if [ -z "$ONCE" ] || [ "$ONCE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$ONCE" 2>/dev/null; then ONCE="HEAD~1"; fi
+          # Önceki başarılı sürümün commit'inden bu yana her şey: arada derlemesi hata veren sürümlerin değişiklikleri de bu sürüme katılır
+          ONCEKI=$(printf '%s\n' "$ESKI" | grep -oE 'Commit: [0-9a-f]{7,40}' | head -1 | cut -d' ' -f2)
+          if [ -n "$ONCEKI" ] && git cat-file -e "$ONCEKI" 2>/dev/null; then ONCE="$ONCEKI"; fi
           DEGISIM=$(git log "$ONCE..HEAD" --no-merges --max-count=20 --pretty='- %s' 2>/dev/null || true)
           [ -z "$DEGISIM" ] && DEGISIM="- Genel iyileştirmeler"
           # surum_notlari/<sürüm>.md varsa o sürümün maddeleri commit mesajları yerine bu dosyadan alınır
@@ -73,6 +76,7 @@ jobs:
           ")
           {
             echo "Sürüm: $SURUM"
+            echo "Commit: $GITHUB_SHA"
             echo
             echo "## $SURUM"
             echo "$DEGISIM"

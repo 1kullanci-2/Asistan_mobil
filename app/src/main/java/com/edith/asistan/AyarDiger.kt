@@ -365,7 +365,7 @@ fun SayfaPanel(geri: () -> Unit) {
             )
         }
         Bolum("Kurulum sihirbazı", "İlk açılıştaki adım adım kurulumu yeniden başlatır; izinleri ve anahtarı gözden geçirebilirsin.") {
-            Dugme("Sihirbazı başlat", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { Motor.ayarAcik = false; Motor.kurulumGoster = true }
+            Dugme("Sihirbazı başlat", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { Motor.ayarAcik = false; Motor.kurulumSadeceYeni = false; Motor.kurulumGoster = true }
         }
     }
 }

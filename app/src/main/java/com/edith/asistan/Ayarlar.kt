@@ -163,6 +163,14 @@ class Ayarlar(ctx: Context) {
         get() = bool("ipucu_canli", false)
         set(v) = bool("ipucu_canli", false, v)
 
+    /** Kurulum sihirbazında kullanıcının gördüğü adımlar (adım kimlikleri, virgülle). Yeni sürümlerde yalnızca görülmeyenler gösterilir. */
+    var kurulumGorulen: Set<String>
+        get() = (sp.getString("kurulum_gorulen", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
+        set(v) = sp.edit().putString("kurulum_gorulen", v.joinToString(",")).apply()
+    var kurulumGocu: Boolean
+        get() = bool("kurulum_gocu", false)
+        set(v) = bool("kurulum_gocu", false, v)
+
     var telefonKomutlari: Boolean
         get() = bool("telefon_komutlari", true)
         set(v) = bool("telefon_komutlari", true, v)
