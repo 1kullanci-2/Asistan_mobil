@@ -57,7 +57,20 @@ jobs:
           if [ -z "$ONCE" ] || [ "$ONCE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$ONCE" 2>/dev/null; then ONCE="HEAD~1"; fi
           DEGISIM=$(git log "$ONCE..HEAD" --no-merges --max-count=20 --pretty='- %s' 2>/dev/null || true)
           [ -z "$DEGISIM" ] && DEGISIM="- Genel iyileştirmeler"
-          GECMIS=$(printf '%s\n' "$ESKI" | awk '/^## /{p=1} p' | awk '/^## /{n++} n<=11')
+          # surum_notlari/<sürüm>.md varsa o sürümün maddeleri commit mesajları yerine bu dosyadan alınır
+          [ -f "surum_notlari/$SURUM.md" ] && DEGISIM=$(cat "surum_notlari/$SURUM.md")
+          GECMIS=$(printf '%s\n' "$ESKI" | awk '/^## /{p=1} p' | awk '/^## /{n++} n<=11' | python3 -c "
+          import sys, os
+          out = []; skip = False
+          for sat in sys.stdin.read().split('\n'):
+              if sat.startswith('## '):
+                  d = 'surum_notlari/' + sat[3:].strip() + '.md'
+                  if os.path.exists(d):
+                      out.append(sat); out.extend(open(d).read().strip().split('\n')); out.append(''); skip = True; continue
+                  skip = False
+              if not skip: out.append(sat)
+          print('\n'.join(out).rstrip())
+          ")
           {
             echo "Sürüm: $SURUM"
             echo
