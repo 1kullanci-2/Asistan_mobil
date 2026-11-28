@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.Intent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -131,6 +132,39 @@ fun SayfaHakkinda(geri: () -> Unit) {
                     if (g != null && g.yeni) DugmeTuru.IKINCIL else DugmeTuru.BIRINCIL,
                     Modifier.fillMaxWidth()
                 ) { Motor.guncellemeKontrol(false) }
+            }
+        }
+        val baglam = androidx.compose.ui.platform.LocalContext.current
+        var bildirim by remember { androidx.compose.runtime.mutableStateOf(Guncelleme.bildirimAcik(baglam)) }
+        Bolum("Bildirim") {
+            Anahtarli("Güncelleme bildirimi", "Yeni sürüm çıkınca uygulama kapalıyken de haber verir.", bildirim) {
+                bildirim = it
+                Guncelleme.bildirimAyarla(baglam, it)
+                if (it) GuncellemeIsi.planla(baglam) else GuncellemeIsi.iptal(baglam)
+            }
+        }
+        var gh by remember { androidx.compose.runtime.mutableStateOf(GitHubBilgi.oku(baglam)) }
+        var cevrimdisi by remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            try { gh = GitHubBilgi.yenile(baglam); cevrimdisi = false } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { cevrimdisi = true }
+        }
+        Bolum("GitHub", if (cevrimdisi) "Çevrimdışısın; en son alınan bilgiler gösteriliyor." else null) {
+            fun ac(url: String) = runCatching {
+                baglam.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            AltKutu {
+                Column(Modifier.fillMaxWidth().clickable { ac(gh.profilUrl) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Profil", color = SolukKoyu, fontSize = 12.sp)
+                    Text("@" + gh.kullanici, color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(gh.profilUrl, color = SolukKoyu, fontSize = 12.sp)
+                }
+            }
+            AltKutu {
+                Column(Modifier.fillMaxWidth().clickable { ac(gh.depoUrl) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Depo", color = SolukKoyu, fontSize = 12.sp)
+                    Text(gh.depoAdi, color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(gh.depoUrl, color = SolukKoyu, fontSize = 12.sp)
+                }
             }
         }
         if (g != null && g.notlar.isNotEmpty()) {

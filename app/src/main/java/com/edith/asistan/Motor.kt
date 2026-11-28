@@ -175,6 +175,7 @@ object Motor : DinleyiciGeri {
         scope.launch(Dispatchers.IO) { Gemini.isin() }
         if (!kurulumGoster) guncellemeKontrol(true)
         modelleriTazele()
+        if (Guncelleme.bildirimAcik(ctx)) GuncellemeIsi.planla(ctx)
         if (!Kuyruk.bosMu(ctx)) Kuyruk.planla(ctx)   // önceki oturumdan kalan, gönderilmemiş mesajlar var
         scope.launch { // MCP bağlantıları arka planda hazır tutulur
             while (true) {
@@ -191,7 +192,7 @@ object Motor : DinleyiciGeri {
         guncelKontrolHata = null
         scope.launch {
             try {
-                val b = Guncelleme.kontrol()
+                val b = Guncelleme.kontrol(ctx)
                 guncelleme = b
                 if (b != null && b.yeni && ayarlar.duyurulanSurum != b.surum && sessizKontrol) {
                     ayarlar.duyurulanSurum = b.surum

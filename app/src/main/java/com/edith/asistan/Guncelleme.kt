@@ -6,6 +6,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -25,17 +36,26 @@ object Guncelleme {
     private const val PREFS = "edith_update"
     private const val PENDING_ID = "pending_download_id"
     const val INDIRME_TAMAMLANDI = DownloadManager.ACTION_DOWNLOAD_COMPLETE
-    private const val RELEASE_API =
-        "https://api.github.com/repos/1kullanci-2/Asistan_mobil/releases/tags/son-surum"
+    private const val ILK_DEPO = "1kullanci-2/Asistan_mobil"
+
+    /** Depo kimliği bir kez öğrenilince sabit kimlikle istek atılır: depo adı ya da sahibi değişse de doğru yere ulaşır. */
+    private fun releaseApi(c: Context?): String {
+        val id = c?.let { GitHubBilgi.oku(it).depoId } ?: 0L
+        return if (id > 0) "https://api.github.com/repositories/$id/releases/tags/son-surum"
+        else "https://api.github.com/repos/$ILK_DEPO/releases/tags/son-surum"
+    }
+
+    fun bildirimAcik(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("bildirim_acik", true)
+    fun bildirimAyarla(c: Context, v: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("bildirim_acik", v).apply()
 
     private val istemci = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    suspend fun kontrol(): GuncellemeBilgisi? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    suspend fun kontrol(c: Context? = null): GuncellemeBilgisi? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val request = Request.Builder()
-            .url(RELEASE_API)
+            .url(releaseApi(c))
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .build()
@@ -149,5 +169,86 @@ object Guncelleme {
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+    }
+}
+
+
+/** Hakkında sayfasındaki GitHub kartı için bilgiler: ağdan alınır, çevrimdışıyken son alınan gösterilir. */
+data class GitHubKaydi(val depoId: Long, val depoAdi: String, val depoUrl: String, val kullanici: String, val profilUrl: String)
+
+object GitHubBilgi {
+    private const val PREFS = "edith_github"
+    private val istemci = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+
+    fun oku(c: Context): GitHubKaydi {
+        val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return GitHubKaydi(
+            sp.getLong("id", 0L),
+            sp.getString("depo", "1kullanci-2/Asistan_mobil") ?: "",
+            sp.getString("depo_url", "https://github.com/1kullanci-2/Asistan_mobil") ?: "",
+            sp.getString("kullanici", "1kullanci-2") ?: "",
+            sp.getString("profil_url", "https://github.com/1kullanci-2") ?: ""
+        )
+    }
+
+    /** Ağdan yeniler; başarılıysa kaydeder ve yeni kaydı döndürür, ulaşılamazsa fırlatır. */
+    suspend fun yenile(c: Context): GitHubKaydi = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val onceki = oku(c)
+        val url = if (onceki.depoId > 0) "https://api.github.com/repositories/${onceki.depoId}"
+        else "https://api.github.com/repos/${onceki.depoAdi}"
+        val istek = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+        istemci.newCall(istek).execute().use { r ->
+            val s = r.body?.string().orEmpty()
+            if (!r.isSuccessful) error("GitHub bilgisi alınamadı (${r.code}).")
+            val j = JSONObject(s)
+            val o = j.getJSONObject("owner")
+            val yeni = GitHubKaydi(
+                j.getLong("id"), j.getString("full_name"), j.getString("html_url"),
+                o.getString("login"), o.getString("html_url")
+            )
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("id", yeni.depoId).putString("depo", yeni.depoAdi).putString("depo_url", yeni.depoUrl)
+                .putString("kullanici", yeni.kullanici).putString("profil_url", yeni.profilUrl)
+                .putLong("zaman", System.currentTimeMillis()).apply()
+            yeni
+        }
+    }
+}
+
+/** Uygulama kapalıyken de arada bir yeni sürüme bakıp bildirim gönderir. */
+class GuncellemeIsi(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
+    override suspend fun doWork(): Result {
+        val c = applicationContext
+        if (!Guncelleme.bildirimAcik(c)) return Result.success()
+        val b = try { Guncelleme.kontrol(c) } catch (e: Exception) { return Result.retry() } ?: return Result.success()
+        val sp = c.getSharedPreferences("edith_update", Context.MODE_PRIVATE)
+        if (b.yeni && sp.getString("bildirilen", "") != b.surum) {
+            runCatching {
+                val nm = c.getSystemService(NotificationManager::class.java)
+                nm.createNotificationChannel(NotificationChannel("edith_guncelleme", "Güncellemeler", NotificationManager.IMPORTANCE_DEFAULT))
+                val ac = PendingIntent.getActivity(
+                    c, 7001, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                nm.notify(
+                    7001,
+                    Notification.Builder(c, "edith_guncelleme")
+                        .setContentTitle("Yeni sürüm var")
+                        .setContentText("E.D.I.T.H. ${b.surum} yayınlandı. Güncellemek için dokun.")
+                        .setSmallIcon(R.drawable.ic_bildirim).setContentIntent(ac).setAutoCancel(true).build()
+                )
+            }
+            sp.edit().putString("bildirilen", b.surum).apply()
+        }
+        return Result.success()
+    }
+
+    companion object {
+        fun planla(c: Context) {
+            val is_ = PeriodicWorkRequestBuilder<GuncellemeIsi>(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("edith_guncelleme", ExistingPeriodicWorkPolicy.KEEP, is_)
+        }
+        fun iptal(c: Context) { WorkManager.getInstance(c).cancelUniqueWork("edith_guncelleme") }
     }
 }
