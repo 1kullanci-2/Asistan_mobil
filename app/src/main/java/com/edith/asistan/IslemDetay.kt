@@ -59,23 +59,26 @@ object IslemDetay {
     fun al(c: Context, sohbet: String, detayId: String): List<Detay> {
         bellek[detayId]?.let { return it.toList() }
         if (sohbet.isBlank() || detayId.isBlank()) return emptyList()
-        return runCatching {
+        try {
             val a = JSONArray(dosya(c, sohbet).readText())
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
                 if (o.optString("id") != detayId) continue
                 val l = o.getJSONArray("l")
-                return (0 until l.length()).map {
-                    val j = l.getJSONObject(it)
+                val sonuc = ArrayList<Detay>()
+                for (n in 0 until l.length()) {
+                    val j = l.getJSONObject(n)
                     val k = j.optJSONArray("k") ?: JSONArray()
-                    Detay(
-                        j.optString("a"), j.optString("g"), j.optString("s"),
-                        (0 until k.length()).map { n -> Kaynak(k.getJSONObject(n).optString("b"), k.getJSONObject(n).optString("u")) }
-                    )
+                    val kay = ArrayList<Kaynak>()
+                    for (m in 0 until k.length()) kay.add(Kaynak(k.getJSONObject(m).optString("b"), k.getJSONObject(m).optString("u")))
+                    sonuc.add(Detay(j.optString("a"), j.optString("g"), j.optString("s"), kay))
                 }
+                return sonuc
             }
-            emptyList()
-        }.getOrDefault(emptyList())
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        return emptyList()
     }
 
     fun sil(c: Context, sohbet: String) {
