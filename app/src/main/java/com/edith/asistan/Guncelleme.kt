@@ -195,7 +195,7 @@ object Guncelleme {
 
 
 /** Hakkında sayfasındaki GitHub kartı için bilgiler: ağdan alınır, çevrimdışıyken son alınan gösterilir. */
-data class GitHubKaydi(val depoId: Long, val depoAdi: String, val depoUrl: String, val kullanici: String, val profilUrl: String)
+data class GitHubKaydi(val depoId: Long, val depoAdi: String, val depoUrl: String, val kullanici: String, val profilUrl: String, val avatarUrl: String = "")
 
 object GitHubBilgi {
     private const val PREFS = "edith_github"
@@ -208,7 +208,8 @@ object GitHubBilgi {
             sp.getString("depo", "1kullanci-2/Asistan_mobil") ?: "",
             sp.getString("depo_url", "https://github.com/1kullanci-2/Asistan_mobil") ?: "",
             sp.getString("kullanici", "1kullanci-2") ?: "",
-            sp.getString("profil_url", "https://github.com/1kullanci-2") ?: ""
+            sp.getString("profil_url", "https://github.com/1kullanci-2") ?: "",
+            sp.getString("avatar_url", "") ?: ""
         )
     }
 
@@ -225,15 +226,28 @@ object GitHubBilgi {
             val o = j.getJSONObject("owner")
             val yeni = GitHubKaydi(
                 j.getLong("id"), j.getString("full_name"), j.getString("html_url"),
-                o.getString("login"), o.getString("html_url")
+                o.getString("login"), o.getString("html_url"), o.optString("avatar_url")
             )
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putLong("id", yeni.depoId).putString("depo", yeni.depoAdi).putString("depo_url", yeni.depoUrl)
-                .putString("kullanici", yeni.kullanici).putString("profil_url", yeni.profilUrl)
+                .putString("kullanici", yeni.kullanici).putString("profil_url", yeni.profilUrl).putString("avatar_url", yeni.avatarUrl)
                 .putLong("zaman", System.currentTimeMillis()).apply()
+            // Profil resmi bir kez indirilir; çevrimdışıyken son indirilen gösterilir
+            val dosya = java.io.File(c.filesDir, "github_avatar.png")
+            if (yeni.avatarUrl.isNotBlank() && (onceki.avatarUrl != yeni.avatarUrl || !dosya.exists())) {
+                runCatching {
+                    val ar = Request.Builder().url(yeni.avatarUrl + (if ("?" in yeni.avatarUrl) "&" else "?") + "s=240").build()
+                    istemci.newCall(ar).execute().use { x -> if (x.isSuccessful) x.body?.bytes()?.let { dosya.writeBytes(it) } }
+                }
+            }
             yeni
         }
     }
+
+    fun avatar(c: Context): android.graphics.Bitmap? = runCatching {
+        val d = java.io.File(c.filesDir, "github_avatar.png")
+        if (d.exists()) android.graphics.BitmapFactory.decodeFile(d.absolutePath) else null
+    }.getOrNull()
 }
 
 /** Uygulama kapalıyken de arada bir yeni sürüme bakıp bildirim gönderir. */

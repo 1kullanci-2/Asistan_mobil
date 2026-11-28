@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,6 +111,26 @@ fun GuncellemePaneli() {
 }
 
 @Composable
+private fun HakkindaEtiket(s: String) {
+    Text(s, Modifier.padding(horizontal = 22.dp), color = SolukKrem, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+}
+
+@Composable
+private fun HakkindaLogo(boyut: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(boyut)) {
+        val u = size.width / 108f
+        drawRoundRect(Color(0xFFF7ECF0), androidx.compose.ui.geometry.Offset(6f * u, 6f * u), androidx.compose.ui.geometry.Size(96f * u, 96f * u),
+            androidx.compose.ui.geometry.CornerRadius(24f * u))
+        listOf(22f, 46f, 66f, 40f, 16f).forEachIndexed { i, h ->
+            drawRoundRect(
+                Color(0xFF8C4A63), androidx.compose.ui.geometry.Offset((20f + i * 16f) * u, 54f * u - h * u / 2),
+                androidx.compose.ui.geometry.Size(8f * u, h * u), androidx.compose.ui.geometry.CornerRadius(4f * u)
+            )
+        }
+    }
+}
+
+@Composable
 fun SayfaHakkinda(geri: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { Motor.guncellemeKontrol(false) }
     val g = Motor.guncelleme
@@ -117,35 +138,34 @@ fun SayfaHakkinda(geri: () -> Unit) {
         val baglam = androidx.compose.ui.platform.LocalContext.current
         var gh by remember { androidx.compose.runtime.mutableStateOf(GitHubBilgi.oku(baglam)) }
         var cevrimdisi by remember { androidx.compose.runtime.mutableStateOf(false) }
+        var avatar by remember { androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null) }
         androidx.compose.runtime.LaunchedEffect(Unit) {
-            try { gh = GitHubBilgi.yenile(baglam); cevrimdisi = false } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { cevrimdisi = true }
+            avatar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GitHubBilgi.avatar(baglam) }
+            try {
+                gh = GitHubBilgi.yenile(baglam); cevrimdisi = false
+                avatar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GitHubBilgi.avatar(baglam) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { cevrimdisi = true }
         }
-        Bolum("GitHub", if (cevrimdisi) "Çevrimdışısın; en son alınan bilgiler gösteriliyor." else null) {
-            fun ac(url: String) = runCatching {
-                baglam.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            AltKutu {
-                Column(Modifier.fillMaxWidth().clickable { ac(gh.profilUrl) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Profil", color = SolukKoyu, fontSize = 12.sp)
-                    Text("@" + gh.kullanici, color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(gh.profilUrl, color = SolukKoyu, fontSize = 12.sp)
-                }
-            }
-            AltKutu {
-                Column(Modifier.fillMaxWidth().clickable { ac(gh.depoUrl) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Depo", color = SolukKoyu, fontSize = 12.sp)
-                    Text(gh.depoAdi, color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(gh.depoUrl, color = SolukKoyu, fontSize = 12.sp)
-                }
-            }
+        fun ac(url: String) = runCatching {
+            baglam.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        Bolum("E.D.I.T.H.", "Yüklü sürüm: ${BuildConfig.VERSION_NAME}") {
+
+        // Üst: logo, ad, yüklü sürüm
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HakkindaLogo(84.dp)
+            Text("E.D.I.T.H.", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+            Text("Sürüm ${BuildConfig.VERSION_NAME}", color = SolukKrem, fontSize = 14.sp)
+        }
+
+        // Güncelleme
+        HakkindaEtiket("GÜNCELLEME")
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).kart().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val indiriyor = Motor.guncelOran >= 0f
             when {
-                Motor.guncelKontrolEdiliyor && g == null -> Text("Güncelleme kontrol ediliyor…", color = SolukKoyu, fontSize = 13.sp)
-                Motor.guncelKontrolHata != null -> Text(Motor.guncelKontrolHata!!, color = Hata, fontSize = 13.sp)
-                g != null && g.yeni -> Text("Yeni sürüm: ${g.surum}", color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                g != null -> Text("Uygulama güncel.", color = SolukKoyu, fontSize = 13.sp)
+                Motor.guncelKontrolEdiliyor && g == null -> Text("Güncelleme kontrol ediliyor…", color = SolukKoyu, fontSize = 14.sp)
+                Motor.guncelKontrolHata != null -> Text(Motor.guncelKontrolHata!!, color = Hata, fontSize = 14.sp)
+                g != null && g.yeni -> Text("Yeni sürüm var: ${g.surum}", color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                g != null -> Text("Uygulama güncel.", color = SolukKoyu, fontSize = 14.sp)
             }
             if (indiriyor) {
                 IlerlemeCubugu(Motor.guncelOran)
@@ -159,15 +179,49 @@ fun SayfaHakkinda(geri: () -> Unit) {
                     Modifier.fillMaxWidth()
                 ) { Motor.guncellemeKontrol(false) }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(KremKoyu))
             var bildirim by remember { androidx.compose.runtime.mutableStateOf(Guncelleme.bildirimAcik(baglam)) }
-            Anahtarli("Güncelleme bildirimlerini al", null, bildirim) {
+            Anahtarli("Güncelleme bildirimlerini al", "Uygulama kapalıyken de yeni sürümde haber verir.", bildirim) {
                 bildirim = it
                 Guncelleme.bildirimAyarla(baglam, it)
                 if (it) GuncellemeIsi.planla(baglam) else GuncellemeIsi.iptal(baglam)
             }
         }
+
+        // Geliştirici: profil ve proje tek, bitişik kart
+        HakkindaEtiket("GELİŞTİRİCİ")
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).kart().padding(vertical = 18.dp)) {
+            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(64.dp).clip(CircleShape).background(KremKoyu), contentAlignment = Alignment.Center) {
+                    val b = avatar
+                    if (b != null) androidx.compose.foundation.Image(
+                        b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    ) else Text(gh.kullanici.take(1).uppercase(), color = Vurgu, fontFamily = FontFamily.Serif, fontSize = 26.sp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("@" + gh.kullanici, color = MetinKoyu, fontFamily = FontFamily.Serif, fontSize = 22.sp)
+                    if (cevrimdisi) Text("Çevrimdışı · son alınan bilgiler", color = SolukKoyu, fontSize = 12.sp)
+                }
+            }
+            Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Dugme("GitHub profilini aç", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) { ac(gh.profilUrl) }
+            }
+            Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(1.dp).background(KremKoyu))
+            Row(
+                Modifier.fillMaxWidth().clickable { ac(gh.depoUrl) }.padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Kaynak kodu ve sürümler", color = MetinKoyu, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(gh.depoUrl.removePrefix("https://"), color = SolukKoyu, fontSize = 13.sp)
+                }
+                Text("›", color = SolukKoyu, fontSize = 26.sp)
+            }
+        }
+
         if (g != null && g.notlar.isNotEmpty()) {
-            Bolum("Değişiklikler") {
+            HakkindaEtiket("DEĞİŞİKLİKLER")
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).kart().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 g.notlar.forEach { n ->
                     AltKutu {
                         Text(n.surum + if (n.surum == BuildConfig.VERSION_NAME) "  ·  yüklü" else "", color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
