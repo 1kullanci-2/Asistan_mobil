@@ -60,6 +60,10 @@ object Motor : DinleyiciGeri {
 
     // ── Sohbet ve genel durum
     val mesajlar = mutableStateListOf<Mesaj>()
+    var canliDetayId by mutableStateOf("")
+    var islemDetayId by mutableStateOf("")       // İşlemler panelinde gösterilen mesajın ayrıntı kimliği
+    var islemSohbetId by mutableStateOf("")
+    var bekleyenKisiler by mutableStateOf<List<Kisi>>(emptyList())   // kart olarak gösterilen, seçim bekleyen kişiler
     var canliIslemler by mutableStateOf<List<String>>(emptyList())   // bu cevapta şimdiye kadar çalışan işlemler
     var islemEtiket by mutableStateOf("")    // şu an çalışan işlemin adı; boşsa "İşlemler" görünür
     var adim by mutableStateOf("")           // "Araç çalışıyor · …" gibi anlık durum
@@ -136,6 +140,8 @@ object Motor : DinleyiciGeri {
     // ── İzinler
     var izinOverlay by mutableStateOf(false)
     var izinMikrofon by mutableStateOf(false)
+    var izinRehber by mutableStateOf(false)
+    var izinArama by mutableStateOf(false)
     var izinBildirim by mutableStateOf(false)
     var asistanSecili by mutableStateOf(false)
     var pilMuaf by mutableStateOf(false)
@@ -272,6 +278,8 @@ object Motor : DinleyiciGeri {
         izinOverlay = Settings.canDrawOverlays(ctx)
         izinMikrofon = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
+        izinRehber = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        izinArama = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         izinBildirim = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
             ctx, android.Manifest.permission.POST_NOTIFICATIONS
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -597,6 +605,31 @@ object Motor : DinleyiciGeri {
         kaydetKayit(k)
     }
 
+    private fun detayiKaydet(k: SohbetKaydi, detayId: String, var_: Boolean) {
+        if (!var_) return
+        scope.launch(Dispatchers.IO) { runCatching { IslemDetay.kaydet(ctx, k.id, detayId) } }
+    }
+
+    /** Telefon komutunun sonucunu sohbete yazar (yapay zekaya gitmeden). */
+    private fun telefonKomutu(kayit: SohbetKaydi, ks: KomutSonucu, sesli: Boolean) {
+        val detayId = UUID.randomUUID().toString().take(10)
+        IslemDetay.ekle(detayId, Detay(ks.islemAd, ks.girdi, ks.sonuc))
+        bekleyenKisiler = ks.kisiler
+        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler))
+        detayiKaydet(kayit, detayId, true)
+        if (aktif === kayit) { akanMetin = ""; adim = ""; fazAyarla(Faz.BOS) }
+        if (sesli && mikAcik && ks.kisiler.isNotEmpty()) dinleyici?.takipIste()
+    }
+
+    /** Karttaki "Ara" düğmesi. */
+    fun kisiAra(k: Kisi) {
+        val kayit = aktif ?: return
+        val ks = runCatching { Komutlar.aramayiBaslat(ctx, k, "(kart)") }.getOrElse {
+            KomutSonucu("Arama başlatılamadı.", "tel_ara", "(kart)", it.message ?: "Hata")
+        }
+        telefonKomutu(kayit, KomutSonucu(ks.cevap, ks.islemAd, ks.girdi, ks.sonuc), false)
+    }
+
     private fun notlariSil(k: SohbetKaydi, metin: String) {
         k.mesajlar.removeAll { it.not && it.metin == metin }
         if (aktif === k) mesajlar.removeAll { it.not && it.metin == metin }
@@ -799,6 +832,11 @@ object Motor : DinleyiciGeri {
         val ilk = kayit.mesajlar.none { !it.kullanici && !it.not }
         ekle(kayit, Mesaj(true, m))
         hata = null
+        if (ayarlar.telefonKomutlari) {
+            val ks = runCatching { Komutlar.dene(ctx, m, bekleyenKisiler, ayarlar.otomatikArama) }.getOrNull()
+            if (ks != null) { telefonKomutu(kayit, ks, sesli); return }
+        }
+        bekleyenKisiler = emptyList()
         if (!Ag.bagliMi(ctx)) {
             kuyruga(kayit, listOf(m))
             return
@@ -856,7 +894,8 @@ object Motor : DinleyiciGeri {
             var cevrimDisiKaldi = false
             var sonCevap = ""
             val kullanilan = linkedSetOf<String>()
-            if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = "" }
+            val detayId = UUID.randomUUID().toString().take(10)
+            if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = ""; canliDetayId = detayId }
             val konus = sesli || !ayarlar.sadeceSesliKomutta
             val cumleler = Channel<String>(Channel.UNLIMITED)
             val sesler = Channel<ByteArray>(2)
@@ -955,7 +994,10 @@ object Motor : DinleyiciGeri {
                                     islemBasla("web_ara", "Web'de aranıyor…")
                                     adimYaz("Web'de aranıyor")
                                     try {
-                                        return@cagir Gemini.webAra(ayarlar, args.optString("sorgu"))
+                                        val sorgu = args.optString("sorgu")
+                                        val ws = Gemini.webAra(ayarlar, sorgu)
+                                        IslemDetay.ekle(detayId, Detay("web_ara", sorgu, ws.metin, ws.kaynaklar))
+                                        return@cagir ws.modeleVer()
                                     } finally {
                                         adimYaz(""); islemBitti()
                                     }
@@ -968,15 +1010,25 @@ object Motor : DinleyiciGeri {
                                 }
                                 islemBasla(gercek, islemAdi(gercek) + " çalışıyor…")
                                 adimYaz("Araç çalışıyor · $gercek")
+                                val girdi = args.toString()
                                 try {
-                                    ist.cagir(gercek, args)
+                                    val sonuc = try {
+                                        ist.cagir(gercek, args)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        // oturum düşmüş olabilir: bir kez yeniden bağlan, tekrar dene
+                                        mcpBaglan(bag)
+                                        val yeni = mcp[bag.id] ?: throw e
+                                        yeni.cagir(gercek, args)
+                                    }
+                                    IslemDetay.ekle(detayId, Detay(gercek, girdi, sonuc.toString()))
+                                    sonuc
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
-                                    // oturum düşmüş olabilir: bir kez yeniden bağlan, tekrar dene
-                                    mcpBaglan(bag)
-                                    val yeni = mcp[bag.id] ?: throw e
-                                    yeni.cagir(gercek, args)
+                                    IslemDetay.ekle(detayId, Detay(gercek, girdi, "Hata: " + (e.message ?: e.javaClass.simpleName)))
+                                    throw e
                                 } finally {
                                     adimYaz(""); islemBitti()
                                 }
@@ -985,7 +1037,8 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList()))
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId))
+                        detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
                         if (aktif === kayit) akanMetin = ""
                         if (konus) {
@@ -1003,7 +1056,10 @@ object Motor : DinleyiciGeri {
                         UygulamaLog.kaydet(ctx, "Asistan isteği", e)
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
-                        if (yarim.isNotEmpty()) ekle(kayit, Mesaj(false, yarim, kullanilan.toList()))
+                        if (yarim.isNotEmpty()) {
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId))
+                            detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
+                        }
                     }
                 }
                 if (cevrimDisiKaldi) kuyruga(kayit, parcalar)

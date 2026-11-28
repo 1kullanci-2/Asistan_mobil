@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -385,7 +386,7 @@ fun Sohbet(mod: Modifier) {
         if (akan) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket)
+                    if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId)
                     Spacer(Modifier.weight(1f))
                     val okuyor = Motor.faz == Faz.KONUS && Motor.okunanMesaj < 0
                     SesDugmesi(okuyor) { if (okuyor) Motor.sesDuraklat() }
@@ -394,7 +395,7 @@ fun Sohbet(mod: Modifier) {
             }
         } else if (Motor.faz == Faz.ISLE) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket)
+                if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId)
                 Dusunuyor()
             }
         }
@@ -462,19 +463,24 @@ fun Dusunuyor() {
 fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Unit = {}) {
     Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = tikla), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (m.araclar.isNotEmpty()) AracSatiri(m.araclar)
+            if (m.araclar.isNotEmpty()) AracSatiri(m.araclar, detayId = m.detayId)
             Spacer(Modifier.weight(1f))
             SesDugmesi(okuyor, onSes)
         }
         AsistanMetni(m.metin)
+        if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler)
     }
 }
 
 /** "İşlemler ⌄" satırı: dokununca kullanılan işlemler alttan açılan bir panelde listelenir. */
 @Composable
-fun AracSatiri(araclar: List<String>, etiket: String = "") {
+fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "") {
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).clickable { Motor.islemler = araclar }.padding(vertical = 4.dp, horizontal = 2.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+            Motor.islemDetayId = detayId
+            Motor.islemSohbetId = Motor.aktifId ?: ""
+            Motor.islemler = araclar
+        }.padding(vertical = 4.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(etiket.ifBlank { "İşlemler" }, color = SolukKrem, fontSize = 13.sp)
@@ -483,14 +489,93 @@ fun AracSatiri(araclar: List<String>, etiket: String = "") {
     }
 }
 
-fun islemAdi(s: String): String = if (s == "web_ara") "Web'de arama yapıldı" else
+fun islemAdi(s: String): String = when (s) {
+    "web_ara" -> "Web'de arama yapıldı"
+    "tel_fener_ac" -> "Fener açıldı"
+    "tel_fener_kapat" -> "Fener kapatıldı"
+    "tel_fener" -> "Fener denendi"
+    "tel_ara" -> "Arama başlatıldı"
+    "tel_kisi_ara" -> "Rehberde kişi arandı"
+    "tel_muzik" -> "Müzik denetlendi"
+    else -> islemAdiGenel(s)
+}
+
+private fun islemAdiGenel(s: String): String =
     s.substringAfterLast("__").replace('_', ' ').trim().replaceFirstChar { it.uppercase() }
+
+/** Bir işlemin ayrıntısı: web aramasında sorgu ve kaynaklar, araçlarda gönderilen değerler ve dönen sonuç. */
+@Composable
+private fun IslemDetayi(d: Detay) {
+    val baglam = androidx.compose.ui.platform.LocalContext.current
+    fun ac(url: String) = runCatching {
+        baglam.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    val web = d.ad == "web_ara"
+    val tel = d.ad.startsWith("tel_")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(KremKoyu).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(if (web) "Aranan" else if (tel) "Komut" else "Gönderilen değerler", color = SolukKoyu, fontSize = 11.sp)
+        Text(d.girdi, color = MetinKoyu, fontSize = 13.sp, fontFamily = if (web || tel) FontFamily.Default else FontFamily.Monospace)
+        if (d.kaynaklar.isNotEmpty()) {
+            Text("Bulunan siteler", color = SolukKoyu, fontSize = 11.sp)
+            d.kaynaklar.forEach { k ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { ac(k.adres) }.padding(vertical = 2.dp)) {
+                    Text(k.baslik.ifBlank { k.adres }, color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(k.adres.removePrefix("https://").removePrefix("http://"), color = SolukKoyu, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (d.sonuc.isNotBlank()) {
+            Text(if (web) "Özet" else if (tel) "Sonuç" else "Dönen sonuç", color = SolukKoyu, fontSize = 11.sp)
+            Text(d.sonuc.take(if (web) 500 else 700) + if (d.sonuc.length > (if (web) 500 else 700)) "…" else "", color = MetinKoyu, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+/** Rehberden bulunan kişiler: resim (varsa), ad, numara ve "Ara" düğmesi; her kartın yanında seçim numarası. */
+@Composable
+fun KisiKartlari(kisiler: List<Kisi>) {
+    val baglam = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        kisiler.forEachIndexed { i, k ->
+            val resim by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, k.foto) {
+                value = if (k.foto.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { baglam.contentResolver.openInputStream(android.net.Uri.parse(k.foto))?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+                }
+            }
+            val sekil = RoundedCornerShape(16.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(sekil).background(Color.White).border(1.dp, KremKoyu, sekil).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("${i + 1}", color = SolukKoyu, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(14.dp))
+                Box(Modifier.size(40.dp).clip(CircleShape).background(KremKoyu), contentAlignment = Alignment.Center) {
+                    val b = resim
+                    if (b != null) androidx.compose.foundation.Image(
+                        b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    ) else Text(k.ad.take(1).uppercase(), color = Vurgu, fontFamily = FontFamily.Serif, fontSize = 18.sp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(k.ad, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara, color = SolukKoyu, fontSize = 12.sp)
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Vurgu).clickable { Motor.kisiAra(k) }.padding(horizontal = 16.dp, vertical = 8.dp)
+                ) { Text("Ara", color = KremAcik, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            }
+        }
+    }
+}
 
 /** İşlemler listesi: alttan açılır, her işlem ayrı bir satırda. */
 @Composable
 fun IslemPaneli() {
     val liste = Motor.islemler
     BackHandler(liste != null) { Motor.islemler = null }
+    val detaylar by androidx.compose.runtime.produceState(emptyList<Detay>(), Motor.islemDetayId, liste) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            IslemDetay.al(Motor.ctx, Motor.islemSohbetId, Motor.islemDetayId)
+        }
+    }
     AnimatedVisibility(visible = liste != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(120))) {
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
@@ -508,13 +593,21 @@ fun IslemPaneli() {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (liste ?: emptyList()).forEach { ad ->
                         val k = RoundedCornerShape(16.dp)
-                        Row(
-                            Modifier.fillMaxWidth().clip(k).background(Color.White).border(1.dp, KremKoyu, k).padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        val buDetay = detaylar.filter { it.ad == ad }
+                        var acik by remember(liste) { mutableStateOf(false) }
+                        Column(
+                            Modifier.fillMaxWidth().clip(k).background(Color.White).border(1.dp, KremKoyu, k)
+                                .clickable(enabled = buDetay.isNotEmpty()) { acik = !acik }
+                                .animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Vurgu))
-                            Spacer(Modifier.width(12.dp))
-                            Text(islemAdi(ad), color = MetinKoyu, fontSize = 15.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(Vurgu))
+                                Spacer(Modifier.width(12.dp))
+                                Text(islemAdi(ad), Modifier.weight(1f), color = MetinKoyu, fontSize = 15.sp)
+                                if (buDetay.isNotEmpty()) Text(if (acik) "⌃" else "⌄", color = SolukKoyu, fontSize = 16.sp)
+                            }
+                            if (acik) buDetay.forEach { d -> IslemDetayi(d) }
                         }
                     }
                 }

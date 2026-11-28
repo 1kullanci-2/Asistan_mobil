@@ -26,7 +26,8 @@ object Depo {
         val m = JSONArray()
         k.mesajlar.forEach {
             m.put(
-                JSONObject().put("k", it.kullanici).put("m", it.metin).put("a", JSONArray(it.araclar)).put("n", it.not)
+                JSONObject().put("k", it.kullanici).put("m", it.metin).put("a", JSONArray(it.araclar)).put("n", it.not).put("d", it.detayId)
+                    .put("c", JSONArray(it.kisiler.map { x -> JSONObject().put("a", x.ad).put("n", x.numara).put("e", x.etiket).put("f", x.foto).put("i", x.kisiId) }))
             )
         }
         return JSONObject().put("id", k.id).put("baslik", k.baslik).put("guncelleme", k.guncelleme)
@@ -43,6 +44,7 @@ object Depo {
     @Synchronized
     fun sil(c: Context, id: String) {
         File(klasor(c), "$id.json").delete()
+        IslemDetay.sil(c, id)
     }
 
     @Synchronized
@@ -54,7 +56,12 @@ object Depo {
                 val liste = (0 until dizi.length()).map {
                     val j = dizi.getJSONObject(it)
                     val a = j.optJSONArray("a") ?: JSONArray()
-                    Mesaj(j.getBoolean("k"), j.getString("m"), (0 until a.length()).map { i -> a.getString(i) }, j.optBoolean("n"))
+                    val cd = j.optJSONArray("c") ?: JSONArray()
+                    Mesaj(
+                        j.getBoolean("k"), j.getString("m"), (0 until a.length()).map { i -> a.getString(i) }, j.optBoolean("n"),
+                        j.optString("d"),
+                        (0 until cd.length()).map { i -> cd.getJSONObject(i).let { x -> Kisi(x.optString("a"), x.optString("n"), x.optString("e"), x.optString("f"), x.optLong("i")) } }
+                    )
                 }.toMutableList()
                 SohbetKaydi(
                     o.getString("id"), o.optString("baslik", "Sohbet"), o.optLong("guncelleme"),

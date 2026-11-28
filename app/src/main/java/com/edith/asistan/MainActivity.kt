@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
     private val izinIstegi = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         Motor.izinYenile()
         if (verildi(Manifest.permission.RECORD_AUDIO)) Motor.sesliKomut()
-        else Motor.hata = "Mikrofon izni verilmedi; Ayarlar → İzinler bölümünden açabilirsin."
+        else Motor.hata = "Mikrofon izni verilmedi; Ayarlar → Özellikler ve izinler bölümünden açabilirsin."
     }
 
     /** İlk kurulum ekranındaki izin düğmeleri: sonucu yalnızca durumu yeniler, dinlemeyi başlatmaz. */

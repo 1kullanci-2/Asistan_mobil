@@ -22,8 +22,15 @@ data class Mesaj(
     val kullanici: Boolean,
     val metin: String,
     val araclar: List<String> = emptyList(),
-    val not: Boolean = false
+    val not: Boolean = false,
+    val detayId: String = "",
+    val kisiler: List<Kisi> = emptyList()
 )
+
+/** Web aramasının sonucu: modele giden özet metin ve kullanıcıya gösterilecek kaynaklar. */
+class WebSonuc(val metin: String, val kaynaklar: List<Kaynak>) {
+    fun modeleVer(): String = metin + if (kaynaklar.isNotEmpty()) "\n\nKaynaklar:\n" + kaynaklar.joinToString("\n") { it.baslik + " - " + it.adres } else ""
+}
 
 data class Cevap(val metin: String, val soru: Boolean)
 data class GeminiArac(val ad: String, val aciklama: String, val sema: JSONObject?)
@@ -307,8 +314,8 @@ object Gemini {
     }
 
     /** Uygulamanın kendi web araması: Gemini anahtarı varsa Google aramasıyla, yoksa DuckDuckGo ile. */
-    suspend fun webAra(ayar: Ayarlar, sorgu: String): String = withContext(Dispatchers.IO) {
-        if (sorgu.isBlank()) return@withContext "Arama sorgusu boş."
+    suspend fun webAra(ayar: Ayarlar, sorgu: String): WebSonuc = withContext(Dispatchers.IO) {
+        if (sorgu.isBlank()) return@withContext WebSonuc("Arama sorgusu boş.", emptyList())
         if (ayar.apiKey.isNotBlank()) {
             try {
                 val govde = JSONObject()
@@ -324,10 +331,10 @@ object Gemini {
                 val liste = buildList {
                     if (kaynak != null) for (i in 0 until kaynak.length()) {
                         val w = kaynak.getJSONObject(i).optJSONObject("web") ?: continue
-                        add(w.optString("title") + " - " + w.optString("uri"))
+                        add(Kaynak(w.optString("title"), w.optString("uri")))
                     }
-                }.distinct().take(5)
-                if (metin.isNotEmpty()) return@withContext metin + if (liste.isNotEmpty()) "\n\nKaynaklar:\n" + liste.joinToString("\n") else ""
+                }.distinctBy { it.adres }.take(6)
+                if (metin.isNotEmpty()) return@withContext WebSonuc(metin, liste)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -346,18 +353,21 @@ object Gemini {
                 fun temiz(x: String) = android.text.Html.fromHtml(x.replace(Regex("<[^>]+>"), ""), android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
                 val b = baslik.findAll(s).toList()
                 val o = ozet.findAll(s).toList()
-                if (b.isEmpty()) return@withContext "Web aramasından sonuç alınamadı."
-                b.take(6).mapIndexed { i, m ->
+                if (b.isEmpty()) return@withContext WebSonuc("Web aramasından sonuç alınamadı.", emptyList())
+                val kay = mutableListOf<Kaynak>()
+                val metin = b.take(6).mapIndexed { i, m ->
                     val ham = m.groupValues[1]
                     val adres = Regex("uddg=([^&]+)").find(ham)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: ham
-                    "${i + 1}. ${temiz(m.groupValues[2])}\n${o.getOrNull(i)?.let { temiz(it.groupValues[1]) } ?: ""}\n$adres"
+                    kay.add(Kaynak(temiz(m.groupValues[2]), adres))
+                    "${i + 1}. ${temiz(m.groupValues[2])}\n${o.getOrNull(i)?.let { temiz(it.groupValues[1]) } ?: ""}"
                 }.joinToString("\n\n")
+                WebSonuc(metin, kay)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             UygulamaLog.kaydet(Motor.ctx, "Web arama", e)
-            "Web araması şu an yapılamadı."
+            WebSonuc("Web araması şu an yapılamadı.", emptyList())
         }
     }
 

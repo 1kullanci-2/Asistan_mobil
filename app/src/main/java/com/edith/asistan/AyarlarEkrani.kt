@@ -58,7 +58,7 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
             ),
             listOf(
                 Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
-                Triple("panel", "İzinler", "Sürekli dinleme, asistan, ekran üstü, pil")
+                Triple("panel", "Özellikler ve izinler", "Telefon komutları, sürekli dinleme, izinler")
             ),
             listOf(Triple("guncelleme", "Hakkında", "Sürüm, güncelleme ve değişiklikler"))
         )

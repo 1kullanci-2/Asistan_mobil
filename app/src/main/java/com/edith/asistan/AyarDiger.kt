@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -266,11 +267,22 @@ private fun BaglantiDiyalogu(mevcut: Baglanti?, kapat: () -> Unit, kaydet: (Bagl
 // ───────────────────────── İzinler ─────────────────────────
 
 @Composable
+private fun BolumEtiketi(yazi: String) {
+    Text(yazi, Modifier.padding(horizontal = 22.dp), color = SolukKrem, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+}
+
+@Composable
 fun SayfaPanel(geri: () -> Unit) {
     val a = Motor.ayarlar
     var panel by remember { mutableStateOf(a.panelGoster) }
     var surekli by remember { mutableStateOf(a.surekliDinleme) }
-    SayfaCerceve("İzinler", geri) {
+    var telKomut by remember { mutableStateOf(a.telefonKomutlari) }
+    var otoArama by remember { mutableStateOf(a.otomatikArama) }
+    val izinIste = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { Motor.izinYenile() }
+    SayfaCerceve("Özellikler ve izinler", geri) {
+        BolumEtiketi("ÖZELLİKLER")
         Bolum(
             "Sürekli dinleme",
             "Açıksa uygulama kapalıyken de “hey edit” dinlenir; bildirimde mikrofon göstergesi görünür ve pil daha çok harcanır. " +
@@ -285,6 +297,22 @@ fun SayfaPanel(geri: () -> Unit) {
                 a.panelGoster = true; panel = true
             }
         }
+        Bolum(
+            "Telefon komutları",
+            "Fener, rehberden arama ve müzik denetimi gibi komutlar internet ve yapay zeka olmadan, anında çalışır. " +
+                "Örnekler: “feneri aç”, “Ahmet’i ara”, “müziği durdur”, “sonraki şarkı”."
+        ) {
+            Anahtarli("Telefon komutlarını kullan", null, telKomut) { telKomut = it; a.telefonKomutlari = it }
+            Anahtarli(
+                "Kesin eşleşmede otomatik ara",
+                "Rehberde söylenen isimle tek bir kişi ve tek numara eşleşirse arama hemen başlar. Kapalıysa ya da birden fazla eşleşme varsa kartlar gösterilir, sen seçersin.",
+                otoArama
+            ) { otoArama = it; a.otomatikArama = it }
+            Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
+                a.telefonKomutlari = true; telKomut = true; a.otomatikArama = true; otoArama = true
+            }
+        }
+        BolumEtiketi("İZİNLER")
         Bolum(
             "Varsayılan dijital asistan",
             "Telefonda asistan olarak seçilirse güç tuşuna ya da ana ekran hareketine uzun basınca panel sistem tarafından açılır."
@@ -309,6 +337,17 @@ fun SayfaPanel(geri: () -> Unit) {
         Bolum("Diğer izinler") {
             Satir("Mikrofon", "Dinleme için gerekli.") {
                 Etiket(if (Motor.izinMikrofon) "verildi ✓" else "yok", if (Motor.izinMikrofon) "ok" else "hata")
+            }
+            Satir("Rehber", "Kişi adıyla aramak için.") {
+                Etiket(if (Motor.izinRehber) "verildi ✓" else "yok", if (Motor.izinRehber) "ok" else "gri")
+            }
+            Satir("Telefon (arama)", "Aramayı doğrudan başlatmak için; yoksa numara arama ekranında hazır açılır.") {
+                Etiket(if (Motor.izinArama) "verildi ✓" else "yok", if (Motor.izinArama) "ok" else "gri")
+            }
+            if (!Motor.izinRehber || !Motor.izinArama) {
+                Dugme("Rehber ve arama izni ver", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) {
+                    izinIste.launch(arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.CALL_PHONE))
+                }
             }
             Satir("Bildirim", "Mikrofon açıkken kalıcı bildirim için.") {
                 Etiket(if (Motor.izinBildirim) "verildi ✓" else "yok", if (Motor.izinBildirim) "ok" else "hata")

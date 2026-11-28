@@ -163,6 +163,13 @@ class Ayarlar(ctx: Context) {
         get() = bool("ipucu_canli", false)
         set(v) = bool("ipucu_canli", false, v)
 
+    var telefonKomutlari: Boolean
+        get() = bool("telefon_komutlari", true)
+        set(v) = bool("telefon_komutlari", true, v)
+    var otomatikArama: Boolean
+        get() = bool("otomatik_arama", true)
+        set(v) = bool("otomatik_arama", true, v)
+
     /** Güncelleme paneli bu sürüm için bir kez gösterilir. */
     var duyurulanSurum: String
         get() = sp.getString("duyurulan_surum", "") ?: ""

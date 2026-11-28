@@ -130,7 +130,7 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             Aciklama("Güç tuşuna ya da ana ekran hareketine uzun basınca, başka bir uygulamadayken bile E.D.I.T.H.'in küçük panelinin açılması için bunu seçmen gerekir.")
                             if (Motor.asistanSecili) Durum("E.D.I.T.H. varsayılan asistan")
                             else KurulumDugme("Asistan ayarını aç", true) { Motor.ayarAc("asistan") }
-                            Aciklama("Varsayılan asistan yapmak istemezsen sorun değil. Yine de başka uygulamaların üstünde kullanmak istersen Ayarlar → İzinler bölümünden “Diğer uygulamaların üzerinde göster” iznini verebilirsin. Bu izni kendiliğinden istemiyoruz.")
+                            Aciklama("Varsayılan asistan yapmak istemezsen sorun değil. Yine de başka uygulamaların üstünde kullanmak istersen Ayarlar → Özellikler ve izinler bölümünden “Diğer uygulamaların üzerinde göster” iznini verebilirsin. Bu izni kendiliğinden istemiyoruz.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))
@@ -138,19 +138,19 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             Aciklama("“Hey edit” ile arka planda dinlenmesi için sistemin uygulamayı uyutmaması gerekir; bu yüzden pil kısıtlamasından muaf tutulması önerilir. Yalnızca arka planda dinlemeyi açarsan önemlidir.")
                             if (Motor.pilMuaf) Durum("Pil kısıtlaması yok")
                             else KurulumDugme("Pil ayarını aç", false) { Motor.ayarAc("pil") }
-                            Aciklama("İzin vermek istemezsen sonradan Ayarlar → İzinler bölümünden değiştirebilirsin.")
+                            Aciklama("İzin vermek istemezsen sonradan Ayarlar → Özellikler ve izinler bölümünden değiştirebilirsin.")
                         }
                         "mik" -> {
                             Simge("mik", Krem, Modifier.size(56.dp))
                             Text("Mikrofon", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
-                            Aciklama("Sesli komutları ve “hey edit” çağrısını duyabilmek için mikrofon izni gereklidir. Ses tanıma telefonda çalışır; konuşman kaydedilip bir yere gönderilmez. İzin vermezsen yalnızca yazarak kullanabilirsin; sonradan Ayarlar → İzinler bölümünden verebilirsin.")
+                            Aciklama("Sesli komutları ve “hey edit” çağrısını duyabilmek için mikrofon izni gereklidir. Ses tanıma telefonda çalışır; konuşman kaydedilip bir yere gönderilmez. İzin vermezsen yalnızca yazarak kullanabilirsin; sonradan Ayarlar → Özellikler ve izinler bölümünden verebilirsin.")
                             if (Motor.izinMikrofon) Durum("Mikrofon izni verildi")
                             else KurulumDugme("Mikrofon iznini ver", true) { onIzin(arrayOf(Manifest.permission.RECORD_AUDIO)) }
                         }
                         "bildirim" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))
                             Text("Bildirimler", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
-                            Aciklama("Uygulamadan çıktığında cevabın hazır olduğunu haber verebilmem için bildirim izni gereklidir. Yalnızca cevap geldiğinde bildirim gösterilir; başka bildirim gönderilmez. İstemezsen sonradan Ayarlar → İzinler bölümünden değiştirebilirsin.")
+                            Aciklama("Uygulamadan çıktığında cevabın hazır olduğunu haber verebilmem için bildirim izni gereklidir. Yalnızca cevap geldiğinde bildirim gösterilir; başka bildirim gönderilmez. İstemezsen sonradan Ayarlar → Özellikler ve izinler bölümünden değiştirebilirsin.")
                             if (Motor.izinBildirim) Durum("Bildirim izni verildi")
                             else KurulumDugme("Bildirimlere izin ver", true) { onIzin(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
                         }
