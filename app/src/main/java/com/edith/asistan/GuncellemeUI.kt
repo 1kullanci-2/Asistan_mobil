@@ -114,36 +114,7 @@ fun SayfaHakkinda(geri: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { Motor.guncellemeKontrol(false) }
     val g = Motor.guncelleme
     SayfaCerceve("Hakkında", geri) {
-        Bolum("E.D.I.T.H.", "Yüklü sürüm: ${BuildConfig.VERSION_NAME}") {
-            val indiriyor = Motor.guncelOran >= 0f
-            when {
-                Motor.guncelKontrolEdiliyor && g == null -> Text("Güncelleme kontrol ediliyor…", color = SolukKoyu, fontSize = 13.sp)
-                Motor.guncelKontrolHata != null -> Text(Motor.guncelKontrolHata!!, color = Hata, fontSize = 13.sp)
-                g != null && g.yeni -> Text("Yeni sürüm: ${g.surum}", color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                g != null -> Text("Uygulama güncel.", color = SolukKoyu, fontSize = 13.sp)
-            }
-            if (indiriyor) {
-                IlerlemeCubugu(Motor.guncelOran)
-                Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
-            } else {
-                if (Motor.guncelDurum.isNotBlank()) Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
-                if (g != null && g.yeni) Dugme("Güncelle", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) { Motor.guncelleIndir() }
-                Dugme(
-                    if (Motor.guncelKontrolEdiliyor) "Kontrol ediliyor…" else "Güncellemeyi kontrol et",
-                    if (g != null && g.yeni) DugmeTuru.IKINCIL else DugmeTuru.BIRINCIL,
-                    Modifier.fillMaxWidth()
-                ) { Motor.guncellemeKontrol(false) }
-            }
-        }
         val baglam = androidx.compose.ui.platform.LocalContext.current
-        var bildirim by remember { androidx.compose.runtime.mutableStateOf(Guncelleme.bildirimAcik(baglam)) }
-        Bolum("Bildirim") {
-            Anahtarli("Güncelleme bildirimi", "Yeni sürüm çıkınca uygulama kapalıyken de haber verir.", bildirim) {
-                bildirim = it
-                Guncelleme.bildirimAyarla(baglam, it)
-                if (it) GuncellemeIsi.planla(baglam) else GuncellemeIsi.iptal(baglam)
-            }
-        }
         var gh by remember { androidx.compose.runtime.mutableStateOf(GitHubBilgi.oku(baglam)) }
         var cevrimdisi by remember { androidx.compose.runtime.mutableStateOf(false) }
         androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -166,6 +137,33 @@ fun SayfaHakkinda(geri: () -> Unit) {
                     Text(gh.depoAdi, color = Vurgu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(gh.depoUrl, color = SolukKoyu, fontSize = 12.sp)
                 }
+            }
+        }
+        Bolum("E.D.I.T.H.", "Yüklü sürüm: ${BuildConfig.VERSION_NAME}") {
+            val indiriyor = Motor.guncelOran >= 0f
+            when {
+                Motor.guncelKontrolEdiliyor && g == null -> Text("Güncelleme kontrol ediliyor…", color = SolukKoyu, fontSize = 13.sp)
+                Motor.guncelKontrolHata != null -> Text(Motor.guncelKontrolHata!!, color = Hata, fontSize = 13.sp)
+                g != null && g.yeni -> Text("Yeni sürüm: ${g.surum}", color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                g != null -> Text("Uygulama güncel.", color = SolukKoyu, fontSize = 13.sp)
+            }
+            if (indiriyor) {
+                IlerlemeCubugu(Motor.guncelOran)
+                Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
+            } else {
+                if (Motor.guncelDurum.isNotBlank()) Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
+                if (g != null && g.yeni) Dugme("Güncelle", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) { Motor.guncelleIndir() }
+                Dugme(
+                    if (Motor.guncelKontrolEdiliyor) "Kontrol ediliyor…" else "Güncellemeyi kontrol et",
+                    if (g != null && g.yeni) DugmeTuru.IKINCIL else DugmeTuru.BIRINCIL,
+                    Modifier.fillMaxWidth()
+                ) { Motor.guncellemeKontrol(false) }
+            }
+            var bildirim by remember { androidx.compose.runtime.mutableStateOf(Guncelleme.bildirimAcik(baglam)) }
+            Anahtarli("Güncelleme bildirimlerini al", null, bildirim) {
+                bildirim = it
+                Guncelleme.bildirimAyarla(baglam, it)
+                if (it) GuncellemeIsi.planla(baglam) else GuncellemeIsi.iptal(baglam)
             }
         }
         if (g != null && g.notlar.isNotEmpty()) {

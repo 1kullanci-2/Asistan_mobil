@@ -176,6 +176,7 @@ object Motor : DinleyiciGeri {
         if (!kurulumGoster) guncellemeKontrol(true)
         modelleriTazele()
         if (Guncelleme.bildirimAcik(ctx)) GuncellemeIsi.planla(ctx)
+        scope.launch(Dispatchers.IO) { Guncelleme.eskiyiTemizle(ctx) }
         if (!Kuyruk.bosMu(ctx)) Kuyruk.planla(ctx)   // önceki oturumdan kalan, gönderilmemiş mesajlar var
         scope.launch { // MCP bağlantıları arka planda hazır tutulur
             while (true) {
@@ -210,8 +211,14 @@ object Motor : DinleyiciGeri {
     fun guncelleIndir() {
         val b = guncelleme ?: return
         if (guncelOran >= 0f) return
+        Guncelleme.hazirIndirme(ctx, b.surum)?.let { id ->
+            // Daha önce indirilmiş: yeniden indirmeden doğrudan kurulumu aç (kurulum başarısız olduysa tekrar denenebilir)
+            guncelDurum = "Önceden indirilen dosyayla kurulum açılıyor…"
+            runCatching { Guncelleme.yukle(ctx, id) }
+            return
+        }
         try {
-            guncelIndirmeId = Guncelleme.indir(ctx, b.apkUrl)
+            guncelIndirmeId = Guncelleme.indir(ctx, b.apkUrl, b.surum)
         } catch (e: Exception) {
             UygulamaLog.kaydet(ctx, "APK indirme", e)
             guncelDurum = UygulamaLog.kullaniciMesaji(e)

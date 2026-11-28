@@ -115,7 +115,7 @@ object Guncelleme {
         return false
     }
 
-    fun indir(context: Context, url: String): Long {
+    fun indir(context: Context, url: String, surum: String): Long {
         require(url.startsWith("https://")) { "Güvenli olmayan indirme adresi." }
         runCatching {
             java.io.File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "edith-guncelleme.apk").delete()
@@ -128,7 +128,28 @@ object Guncelleme {
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "edith-guncelleme.apk")
-        return (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("apk_id", id).putString("apk_surum", surum).apply()
+        return id
+    }
+
+    /** Bu sürüm daha önce eksiksiz indirilmişse indirme kimliğini döndürür (yeniden indirmeye gerek yok). */
+    fun hazirIndirme(context: Context, surum: String): Long? {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = sp.getLong("apk_id", -1L)
+        if (id < 0L || sp.getString("apk_surum", "") != surum) return null
+        return if (ilerleme(context, id)?.third == DownloadManager.STATUS_SUCCESSFUL) id else null
+    }
+
+    /** İndirilen dosya, yalnızca uygulama gerçekten o sürüme (ya da üstüne) güncellenince silinir. */
+    fun eskiyiTemizle(context: Context) {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val surum = sp.getString("apk_surum", "") ?: ""
+        val id = sp.getLong("apk_id", -1L)
+        if (surum.isBlank() || yeniSurum(surum, BuildConfig.VERSION_NAME)) return
+        runCatching { if (id >= 0L) (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
+        runCatching { java.io.File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "edith-guncelleme.apk").delete() }
+        sp.edit().remove("apk_id").remove("apk_surum").apply()
     }
 
     /** İndirme durumu: (indirilen bayt, toplam bayt, DownloadManager durumu). */
