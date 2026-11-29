@@ -72,6 +72,7 @@ object Motor : DinleyiciGeri {
     /** Yazı kutusuna eklenmiş, henüz gönderilmemiş dosyalar. */
     val ekler = androidx.compose.runtime.mutableStateListOf<Ek>()
     var ekPaneli by mutableStateOf(false)
+    var ekCiz by mutableStateOf<Ek?>(null)
     var ekGoruntule by mutableStateOf<Pair<List<Ek>, Int>?>(null)
     val sohbetler = mutableStateListOf<SohbetBaslik>()
     var aktifId by mutableStateOf<String?>(null)

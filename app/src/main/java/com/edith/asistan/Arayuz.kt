@@ -150,7 +150,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
     val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val odakYonet = androidx.compose.ui.platform.LocalFocusManager.current
     val metinDisiIs = Motor.menuAcik || Motor.ayarAcik || Motor.ekPaneli || Motor.modelPaneli || Motor.mesajMenusu >= 0 ||
-        Motor.mesajUyari != null || Motor.onay != null || Motor.ekGoruntule != null
+        Motor.mesajUyari != null || Motor.onay != null || Motor.ekGoruntule != null || Motor.ekCiz != null
     LaunchedEffect(metinDisiIs) {
         if (metinDisiIs) { odakYonet.clearFocus(); klavye?.hide() }
     }
@@ -173,6 +173,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
             MesajMenusu()
             EkPaneli()
             EkGoruntuleyici()
+            EkCizimKatmani()
             MesajUyarisi()
             GuncellemePaneli()
             IpucuPaneli()

@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -169,7 +170,7 @@ fun EkSeridi() {
             Box(Modifier.size(64.dp)) {
                 if (e.tur == "resim") {
                     val b = ekResmi(e, 200)
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(KremKoyu)) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(KremKoyu).clickable { Motor.ekCiz = e }) {
                         if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 } else DosyaKarti(e, 64)
@@ -263,4 +264,109 @@ fun EkGoruntuleyici() {
 @Composable
 fun ArtiDugmesi(modifier: Modifier = Modifier) {
     Yuvarlak(modifier.size(42.dp), YuzeyAcik, { Motor.ekPaneli = true }, YuzeyKenar) { Simge("arti", MetinKoyu, Modifier.size(22.dp)) }
+}
+
+private class Cizgi(val renk: Color, val noktalar: List<androidx.compose.ui.geometry.Offset>)
+
+/** Eklenmiş bir fotoğrafın üzerine parmakla çizim: renk seçimi, geri alma; "Bitti" çizimi fotoğrafa işler. */
+@Composable
+fun EkCizim(e: Ek, bitti: (Ek?) -> Unit) {
+    val ctx = LocalContext.current
+    BackHandler { bitti(null) }
+    val bmp = remember(e.yol) { runCatching { BitmapFactory.decodeFile(e.yol) }.getOrNull() }
+    if (bmp == null) { bitti(null); return }
+    val cizgiler = remember { androidx.compose.runtime.mutableStateListOf<Cizgi>() }
+    var aktif by remember { mutableStateOf<List<androidx.compose.ui.geometry.Offset>>(emptyList()) }
+    val renkler = listOf(Color(0xFFE53935), Color(0xFFFFD600), Color.White, Color.Black, Color(0xFF1E88E5), Color(0xFF43A047))
+    var renk by remember { mutableStateOf(renkler[0]) }
+    val kalinlik = maxOf(bmp.width, bmp.height) / 110f   // fotoğraf pikseli cinsinden
+    val kapsam = rememberCoroutineScope()
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp, bottom = 96.dp)) {
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+            val s = minOf(w / bmp.width, h / bmp.height)
+            val dx = (w - bmp.width * s) / 2f
+            val dy = (h - bmp.height * s) / 2f
+            fun foto(p: androidx.compose.ui.geometry.Offset) = androidx.compose.ui.geometry.Offset((p.x - dx) / s, (p.y - dy) / s)
+            Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            androidx.compose.foundation.Canvas(
+                Modifier.fillMaxSize().pointerInput(renk) {
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { aktif = listOf(foto(it)) },
+                        onDrag = { degisim, _ -> aktif = aktif + foto(degisim.position) },
+                        onDragEnd = { if (aktif.isNotEmpty()) cizgiler.add(Cizgi(renk, aktif)); aktif = emptyList() },
+                        onDragCancel = { aktif = emptyList() }
+                    )
+                }
+            ) {
+                fun ciz(c: Cizgi) {
+                    val p = androidx.compose.ui.graphics.Path()
+                    c.noktalar.forEachIndexed { i, n ->
+                        val x = n.x * s + dx; val y = n.y * s + dy
+                        if (i == 0) { p.moveTo(x, y); p.lineTo(x + 0.01f, y) } else p.lineTo(x, y)
+                    }
+                    drawPath(p, c.renk, style = androidx.compose.ui.graphics.drawscope.Stroke(kalinlik * s, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                }
+                cizgiler.forEach { ciz(it) }
+                if (aktif.isNotEmpty()) ciz(Cizgi(renk, aktif))
+            }
+        }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Vazgeç", Modifier.clip(RoundedCornerShape(12.dp)).clickable { bitti(null) }.padding(12.dp), color = Color.White, fontSize = 15.sp)
+            Text("Çiz", Modifier.weight(1f), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(
+                "Bitti", Modifier.clip(RoundedCornerShape(12.dp)).background(Vurgu).clickable {
+                    kapsam.launch {
+                        val yeni = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val kopya = bmp.copy(Bitmap.Config.ARGB_8888, true)
+                                val tuval = android.graphics.Canvas(kopya)
+                                cizgiler.forEach { c ->
+                                    val boya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = c.renk.toArgb(); style = android.graphics.Paint.Style.STROKE
+                                        strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND; strokeWidth = kalinlik
+                                    }
+                                    val yol = android.graphics.Path()
+                                    c.noktalar.forEachIndexed { i, n -> if (i == 0) { yol.moveTo(n.x, n.y); yol.lineTo(n.x + 0.01f, n.y) } else yol.lineTo(n.x, n.y) }
+                                    tuval.drawPath(yol, boya)
+                                }
+                                val d = Ekler.yeniDosya(ctx, "cizim.jpg")
+                                d.outputStream().use { kopya.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                                Ek(e.id, d.absolutePath, "cizim.jpg", "image/jpeg", "resim")
+                            }.getOrNull()
+                        }
+                        bitti(if (cizgiler.isEmpty()) null else yeni)
+                    }
+                }.padding(horizontal = 16.dp, vertical = 10.dp),
+                color = KremAcik, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+            )
+        }
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                renkler.forEach { r ->
+                    Box(
+                        Modifier.size(if (r == renk) 36.dp else 30.dp).clip(CircleShape).background(r)
+                            .border(if (r == renk) 3.dp else 1.dp, if (r == renk) Vurgu else Color.White.copy(alpha = 0.5f), CircleShape)
+                            .clickable { renk = r }
+                    )
+                }
+            }
+            Text(
+                "Geri al", Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (cizgiler.isNotEmpty()) cizgiler.removeAt(cizgiler.lastIndex) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                color = Color.White.copy(alpha = if (cizgiler.isEmpty()) 0.4f else 1f), fontSize = 14.sp
+            )
+        }
+    }
+}
+
+/** Çizim katmanı: Motor.ekCiz doluyken açılır; bitince eki çizimli sürümle değiştirir. */
+@Composable
+fun EkCizimKatmani() {
+    val e = Motor.ekCiz ?: return
+    EkCizim(e) { yeni ->
+        if (yeni != null) { val i = Motor.ekler.indexOfFirst { it.id == e.id }; if (i >= 0) Motor.ekler[i] = yeni }
+        Motor.ekCiz = null
+    }
 }
