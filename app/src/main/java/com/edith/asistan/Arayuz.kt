@@ -168,6 +168,8 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
             ModelPaneli()
             IslemPaneli()
             MesajMenusu()
+            EkPaneli()
+            EkGoruntuleyici()
             MesajUyarisi()
             GuncellemePaneli()
             IpucuPaneli()
@@ -379,7 +381,12 @@ fun Sohbet(mod: Modifier) {
     ) {
         val sonAsistan = Motor.mesajlar.indexOfLast { !it.kullanici && !it.not }
         itemsIndexed(Motor.mesajlar) { i, m ->
-            if (m.not) NotSatiri(m.metin) else if (m.kullanici) KullaniciBalonu(m.metin, 1f) { Motor.mesajMenusu = i }
+            if (m.not) NotSatiri(m.metin) else if (m.kullanici) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EkGosterimi(m.ekler)
+                    if (m.metin.isNotBlank()) KullaniciBalonu(m.metin, 1f) { Motor.mesajMenusu = i }
+                }
+            }
             else {
                 val okuyor = Motor.faz == Faz.KONUS && (if (Motor.okunanMesaj >= 0) i == Motor.okunanMesaj else i == sonAsistan)
                 AsistanMesaji(m, okuyor, onSes = { if (okuyor) Motor.sesDuraklat() else Motor.mesajiOku(i) }, tikla = { Motor.mesajMenusu = i })
@@ -727,9 +734,9 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
     }
     // Canlı (otomatik gönderen) dinlemede söylenenler yalnızca kutuda gösterilir
     val gosterilen = if (canliDinleme) Motor.canli else metin
-    val yaziVar = metin.isNotBlank()
+    val yaziVar = metin.isNotBlank() || (Motor.ekler.isNotEmpty() && !dinliyor)
     val klavyeAcik = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-    val genis = klavyeAcik || gosterilen.isNotBlank() || dinliyor
+    val genis = klavyeAcik || gosterilen.isNotBlank() || dinliyor || Motor.ekler.isNotEmpty()
     val sekil = RoundedCornerShape(if (genis) 28.dp else 32.dp)
     val tekDugme = canliDinleme || bekliyor
     val odak = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -824,6 +831,7 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
     }
 
     Column {
+        EkSeridi()
         if (duzenle) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 6.dp),
@@ -848,8 +856,17 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
                     bottom = if (genis) 52.dp else 0.dp
                 ).align(Alignment.TopStart)
             )
-            Box(Modifier.align(if (genis) Alignment.BottomStart else Alignment.CenterStart)) {
-                ModelDugmesi(dinliyor) { sesiIptalEt() }
+            // Hücre bölünmesi gibi: model düğmesi "+" düğmesinin altından yana doğru çıkar, yazı bitince geri girer
+            val bolun by androidx.compose.animation.core.animateFloatAsState(
+                if (genis) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = 260f), label = "bolun"
+            )
+            Box(Modifier.align(if (genis) Alignment.BottomStart else Alignment.CenterStart).width(42.dp + 50.dp * bolun).height(42.dp)) {
+                if (bolun > 0.01f) Box(
+                    Modifier.offset(x = (50.dp * bolun)).graphicsLayer {
+                        alpha = bolun.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * bolun.coerceIn(0f, 1f); scaleY = 0.5f + 0.5f * bolun.coerceIn(0f, 1f)
+                    }
+                ) { ModelDugmesi(dinliyor) { sesiIptalEt() } }
+                ArtiDugmesi()
             }
             if (genis) {
                 Box(

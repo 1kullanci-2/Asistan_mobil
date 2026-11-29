@@ -69,6 +69,10 @@ object Motor : DinleyiciGeri {
     var adim by mutableStateOf("")           // "Araç çalışıyor · …" gibi anlık durum
     var akanMetin by mutableStateOf("")      // cevap yazılırken canlı görünen metin
     var menuAcik by mutableStateOf(false)
+    /** Yazı kutusuna eklenmiş, henüz gönderilmemiş dosyalar. */
+    val ekler = androidx.compose.runtime.mutableStateListOf<Ek>()
+    var ekPaneli by mutableStateOf(false)
+    var ekGoruntule by mutableStateOf<Pair<List<Ek>, Int>?>(null)
     val sohbetler = mutableStateListOf<SohbetBaslik>()
     var aktifId by mutableStateOf<String?>(null)
     private val kayitlar = mutableMapOf<String, SohbetKaydi>()
@@ -830,8 +834,8 @@ object Motor : DinleyiciGeri {
 
     fun gonder(metin: String, sesli: Boolean) {
         val m = metin.trim()
-        if (m.isEmpty()) return
-        if (Uyandirma.ayarKomutuMu(m)) {
+        if (m.isEmpty() && ekler.isEmpty()) return
+        if (m.isNotEmpty() && ekler.isEmpty() && Uyandirma.ayarKomutuMu(m)) {
             ayarAcik = true
             if (!onde) uygulamayiAc()
             if (sesli) fazAyarla(Faz.BOS)
@@ -846,7 +850,7 @@ object Motor : DinleyiciGeri {
         adim = ""
         var k = aktif
         if (k == null) {
-            k = SohbetKaydi(UUID.randomUUID().toString().take(12), m.take(32), System.currentTimeMillis())
+            k = SohbetKaydi(UUID.randomUUID().toString().take(12), m.ifBlank { "Ekler" }.take(32), System.currentTimeMillis())
             aktif = k
             aktifId = k.id
             kayitlar[k.id] = k
@@ -856,9 +860,11 @@ object Motor : DinleyiciGeri {
         if (k.model.isBlank()) k.model = secim.ifBlank { ayarlar.varsayilanSecim() }
         val kayit: SohbetKaydi = k
         val ilk = kayit.mesajlar.none { !it.kullanici && !it.not }
-        ekle(kayit, Mesaj(true, m))
+        val buEkler = ekler.toList()
+        ekler.clear()
+        ekle(kayit, Mesaj(true, m, ekler = buEkler))
         hata = null
-        if (ayarlar.telefonKomutlari) {
+        if (ayarlar.telefonKomutlari && buEkler.isEmpty()) {
             // Kartlardan seçim yanıtları (1, ikinci, evet, hayır, isim) her zaman yerelde işlenir; diğer komutlar yapay zeka kapalıysa ya da internet yoksa
             val bek = bekleyenKisiler
             val ks = runCatching {
@@ -1012,6 +1018,7 @@ object Motor : DinleyiciGeri {
                         val (araclar, esle) = mcpAraclari()
                         val cevap = Gemini.sor(
                             ayarlar, gecerliSecim(kayit.model.ifBlank { secim }), ozet, yakin, m, ilk, araclar,
+                            ekler = kayit.mesajlar.filter { !it.not }.takeLast(parcalar.size).flatMap { it.ekler },
                             akis = { d ->
                                 val t = (kismi[kayit.id] ?: "") + d
                                 kismi[kayit.id] = t

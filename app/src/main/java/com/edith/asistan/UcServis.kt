@@ -41,6 +41,7 @@ object UcServis {
         araclar: List<GeminiArac>,
         akis: (String) -> Unit,
         baslik: (String) -> Unit,
+        ekler: List<Ek> = emptyList(),
         cagir: suspend (String, JSONObject) -> String
     ): Cevap = withContext(Dispatchers.IO) {
         val cfg = servisler[servis] ?: error("Desteklenmeyen yapay zekâ servisi: $servis")
@@ -58,7 +59,7 @@ object UcServis {
                     .put("content", it.metin)
             )
         }
-        messages.put(JSONObject().put("role", "user").put("content", mesaj))
+        messages.put(JSONObject().put("role", "user").put("content", Ekler.acikIcerik(mesaj, ekler)))
 
         val tools = if (araclar.isEmpty()) null else JSONArray().apply {
             araclar.forEach { ar ->

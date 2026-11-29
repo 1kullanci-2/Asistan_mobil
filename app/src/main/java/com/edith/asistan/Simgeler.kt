@@ -91,6 +91,31 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 p.cubicTo(16f * u, 13.5f * u, 19f * u, 15f * u, 19f * u, 20f * u)
                 drawPath(p, renk, style = kalem)
             }
+            "arti" -> {
+                drawLine(renk, Offset(12f * u, 5f * u), Offset(12f * u, 19f * u), 2.1f * u, StrokeCap.Round)
+                drawLine(renk, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), 2.1f * u, StrokeCap.Round)
+            }
+            "kamera" -> {
+                val p = Path()
+                p.moveTo(4f * u, 8.5f * u); p.lineTo(8f * u, 8.5f * u); p.lineTo(9.5f * u, 6f * u); p.lineTo(14.5f * u, 6f * u)
+                p.lineTo(16f * u, 8.5f * u); p.lineTo(20f * u, 8.5f * u); p.lineTo(20f * u, 18f * u); p.lineTo(4f * u, 18f * u); p.close()
+                drawPath(p, renk, style = kalem)
+                drawCircle(renk, 3.3f * u, Offset(12f * u, 13f * u), style = kalem)
+            }
+            "foto" -> {
+                drawRoundRect(renk, Offset(4f * u, 5f * u), androidx.compose.ui.geometry.Size(16f * u, 14f * u), androidx.compose.ui.geometry.CornerRadius(2.5f * u), style = kalem)
+                drawCircle(renk, 1.6f * u, Offset(9f * u, 10f * u))
+                val p = Path()
+                p.moveTo(4.5f * u, 17f * u); p.lineTo(9.5f * u, 13f * u); p.lineTo(13f * u, 16f * u); p.lineTo(15.5f * u, 14f * u); p.lineTo(19.5f * u, 17.5f * u)
+                drawPath(p, renk, style = kalem)
+            }
+            "dosya" -> {
+                val p = Path()
+                p.moveTo(6f * u, 4f * u); p.lineTo(14f * u, 4f * u); p.lineTo(18.5f * u, 8.5f * u); p.lineTo(18.5f * u, 20f * u); p.lineTo(6f * u, 20f * u); p.close()
+                drawPath(p, renk, style = kalem)
+                drawLine(renk, Offset(14f * u, 4f * u), Offset(14f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(14f * u, 8.5f * u), Offset(18.5f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
+            }
             "nota" -> { // müzik notası (kapak yokken)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(15.5f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(9f * u, 7.2f * u), 1.9f * u, StrokeCap.Round)

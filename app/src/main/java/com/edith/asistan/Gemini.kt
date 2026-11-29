@@ -26,7 +26,8 @@ data class Mesaj(
     val detayId: String = "",
     val kisiler: List<Kisi> = emptyList(),
     val sarki: Sarki? = null,
-    val sira: List<SiraSarki> = emptyList()
+    val sira: List<SiraSarki> = emptyList(),
+    val ekler: List<Ek> = emptyList()
 )
 
 /** Web aramasının sonucu: modele giden özet metin ve kullanıcıya gösterilecek kaynaklar. */
@@ -190,15 +191,16 @@ object Gemini {
         akis: (String) -> Unit,
         bildir: (String) -> Unit,
         baslik: (String) -> Unit,
+        ekler: List<Ek> = emptyList(),
         cagir: suspend (String, JSONObject) -> String
     ): Cevap {
         val servis = secim.substringBefore("|")
         val model = secim.substringAfter("|", "")
         try {
             return if (servis == "gemini") {
-                sorGemini(model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, bildir, baslik, cagir)
+                sorGemini(model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, bildir, baslik, ekler, cagir)
             } else {
-                UcServis.sor(servis, model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, baslik, cagir)
+                UcServis.sor(servis, model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, baslik, ekler, cagir)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -219,6 +221,7 @@ object Gemini {
         akis: (String) -> Unit,
         bildir: (String) -> Unit,
         baslik: (String) -> Unit,
+        ekler: List<Ek>,
         cagir: suspend (String, JSONObject) -> String
     ): Cevap = withContext(Dispatchers.IO) {
         val apiKey = ayar.apiKey
@@ -227,13 +230,14 @@ object Gemini {
         var baslikIstendi = ilkMesaj
 
         val icerik = JSONArray()
-        (gecmis + Mesaj(true, mesaj)).forEach {
+        gecmis.forEach {
             icerik.put(
                 JSONObject()
                     .put("role", if (it.kullanici) "user" else "model")
                     .put("parts", JSONArray().put(JSONObject().put("text", it.metin)))
             )
         }
+        icerik.put(JSONObject().put("role", "user").put("parts", Ekler.geminiParcalar(mesaj, ekler)))
         val araclarJson = if (araclar.isEmpty()) null else JSONArray().put(
             JSONObject().put("functionDeclarations", JSONArray().apply { araclar.forEach { put(bildirim(it)) } })
         )
