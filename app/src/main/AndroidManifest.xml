@@ -77,5 +77,14 @@
                 android:name="android.speech"
                 android:resource="@xml/tanima" />
         </service>
+        <service
+            android:name=".MedyaDinleyici"
+            android:exported="true"
+            android:label="E.D.I.T.H. medya erişimi"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

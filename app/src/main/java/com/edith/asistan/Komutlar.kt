@@ -1,16 +1,24 @@
 package com.edith.asistan
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
+import org.json.JSONObject
 import java.text.Normalizer
 import java.util.Locale
 
@@ -22,12 +30,17 @@ class KomutSonucu(
     val islemAd: String,
     val girdi: String,
     val sonuc: String,
-    val kisiler: List<Kisi> = emptyList()
+    val kisiler: List<Kisi> = emptyList(),
+    /** Yapay zekaya (araç sonucu olarak) giden metin; boşsa [cevap] kullanılır. */
+    val modele: String = "",
+    /** Bekleme gerektiren işlemler (müzik) için: sonucu sonradan üretir. */
+    val sonradan: (suspend () -> KomutSonucu)? = null
 )
 
 /**
- * İnternet ve yapay zeka gerektirmeyen telefon komutları: fener, rehberden arama, müzik denetimi.
- * Cümle önce burada denenir; komut değilse null döner ve mesaj yapay zekaya gider.
+ * Telefon komutları: fener, rehberden arama, müzik denetimi.
+ * İnternet yokken ya da "yapay zekaya gönder" kapalıyken cümle önce burada kurallarla yorumlanır; komut değilse null döner.
+ * Yapay zeka açıkken aynı işler [arac] üzerinden, modelin çağırdığı araçlarla yapılır (konuşma tanıma hatalarını model toparlar).
  */
 object Komutlar {
     fun sade(s: String): String {
@@ -36,88 +49,172 @@ object Komutlar {
         return d.replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
-    fun dene(c: Context, metin: String, bekleyen: List<Kisi>, otomatikArama: Boolean): KomutSonucu? {
+    fun dene(c: Context, metin: String, a: Ayarlar): KomutSonucu? {
         val tok = sade(metin).split(" ").filter { it.isNotEmpty() }
         if (tok.isEmpty() || tok.size > 9) return null
-        if (bekleyen.isNotEmpty()) secim(c, tok, bekleyen)?.let { return it }
-        return fener(c, tok, metin) ?: muzik(c, tok, metin) ?: ara(c, tok, metin, otomatikArama)
+        if (a.komutFener) fener(c, tok, metin)?.let { return it }
+        muzikKomutu(tok, a)?.let { islem -> return KomutSonucu("", "tel_muzik_$islem", metin, "", sonradan = { muzik(c, islem, metin) }) }
+        if (a.komutAra) ara(c, tok, metin, a.otomatikArama)?.let { return it }
+        return null
     }
 
     // ── Fener
-    private val feneriAc = setOf("ac", "acsana", "acar", "acabilir", "acin", "yak", "yaksana", "yakar", "yakabilir", "calistir")
-    private val feneriKapat = setOf("kapat", "kapatsana", "kapatir", "kapatabilir", "sondur", "sondursana", "sondurur", "sondurebilir")
+    private val feneriAc = setOf("ac", "acsana", "acar", "acabilir", "acin", "yak", "yaksana", "yakar", "yakabilir", "yakin", "calistir", "aydinlat")
+    private val feneriKapat = setOf("kapat", "kapatsana", "kapatir", "kapatabilir", "kapa", "sondur", "sondursana", "sondurur", "sondurebilir", "sondurun")
 
     private fun fener(c: Context, tok: List<String>, ham: String): KomutSonucu? {
-        if (tok.none { it.startsWith("fener") } && !(tok.contains("el") && tok.any { it.startsWith("feneri") })) return null
+        val konu = tok.any { it.startsWith("fener") || it.startsWith("isik") || it.startsWith("isig") }
+        if (!konu) return null
         val ac = tok.any { it in feneriAc }
         val kapat = tok.any { it in feneriKapat }
         if (ac == kapat) return null
-        return try {
-            val cm = c.getSystemService(CameraManager::class.java)
-            val id = cm.cameraIdList.firstOrNull {
-                val k = cm.getCameraCharacteristics(it)
-                k.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
-                    k.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
-            } ?: return KomutSonucu("Bu telefonda fener bulunamadı.", "tel_fener", ham, "Fener yok")
+        return feneriAyarla(c, ac, ham)
+    }
+
+    fun feneriAyarla(c: Context, ac: Boolean, ham: String): KomutSonucu = try {
+        val cm = c.getSystemService(CameraManager::class.java)
+        val id = cm.cameraIdList.firstOrNull {
+            val k = cm.getCameraCharacteristics(it)
+            k.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                k.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+        }
+        if (id == null) KomutSonucu("Bu telefonda fener bulunamadı.", "tel_fener", ham, "Fener yok")
+        else {
             cm.setTorchMode(id, ac)
             if (ac) KomutSonucu("Fener açıldı.", "tel_fener_ac", ham, "Fener açıldı")
             else KomutSonucu("Fener kapatıldı.", "tel_fener_kapat", ham, "Fener kapatıldı")
-        } catch (e: Exception) {
-            KomutSonucu("Fener şu an açılamadı; kamera başka bir uygulama tarafından kullanılıyor olabilir.", "tel_fener", ham, e.message ?: "Hata")
         }
+    } catch (e: Exception) {
+        KomutSonucu("Fener şu an açılamadı; kamera başka bir uygulama tarafından kullanılıyor olabilir.", "tel_fener", ham, e.message ?: "Hata")
     }
 
     // ── Müzik
-    private fun muzik(c: Context, tok: List<String>, ham: String): KomutSonucu? {
-        if (tok.none { it.startsWith("muzik") || it.startsWith("sarki") || it.startsWith("parca") }) return null
-        val (tus, yazi) = when {
-            tok.any { it.startsWith("sonraki") || it == "gec" || it.startsWith("atla") || it.startsWith("gecir") } ->
-                KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki şarkıya geçildi."
-            tok.any { it.startsWith("onceki") || it == "geri" } -> KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki şarkıya dönüldü."
-            tok.any { it.startsWith("durdur") || it.startsWith("duraklat") || it == "dur" || it.startsWith("sustur") || it.startsWith("kapat") } ->
-                KeyEvent.KEYCODE_MEDIA_PAUSE to "Müzik duraklatıldı."
-            tok.any { it.startsWith("devam") || it.startsWith("oynat") || it.startsWith("baslat") || it.startsWith("cal") || it == "ac" } ->
-                KeyEvent.KEYCODE_MEDIA_PLAY to "Müzik başlatıldı."
+    private val muzikSerbest = setOf(
+        "sonraki", "sonrakine", "onceki", "oncekine", "gec", "don", "atla", "durdur", "duraklat", "baslat", "devam", "et", "ettir",
+        "cal", "oynat", "lutfen", "bir", "simdi", "sarki", "sarkiyi", "muzik", "muzigi", "parca", "parcayi", "ya"
+    )
+
+    /** "baslat" | "durdur" | "sonraki" | "onceki" | null */
+    private fun muzikKomutu(tok: List<String>, a: Ayarlar): String? {
+        val konu = tok.any { it.startsWith("muzik") || it.startsWith("sarki") || it.startsWith("parca") }
+        val tekil = tok.size <= 3 && tok.all { it in muzikSerbest }
+        if (!konu && !tekil) return null
+        val islem = when {
+            tok.any { it.startsWith("sonraki") || it.startsWith("atla") || it == "ileri" || (konu && it.startsWith("gec")) || (it == "gec" && tekil) } -> "sonraki"
+            tok.any { it.startsWith("onceki") || (konu && it == "geri") || (it == "don" && tekil) } -> "onceki"
+            tok.any { it.startsWith("durdur") || it.startsWith("duraklat") || it.startsWith("sustur") || (konu && (it == "dur" || it == "kapat")) } -> "durdur"
+            tok.any { it.startsWith("baslat") || it.startsWith("devam") || it.startsWith("oynat") || it == "cal" || (konu && it == "ac") } -> "baslat"
             else -> return null
         }
-        val am = c.getSystemService(AudioManager::class.java)
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, tus))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, tus))
-        return KomutSonucu(yazi, "tel_muzik", ham, yazi)
+        val acik = when (islem) { "sonraki" -> a.komutSonraki; "onceki" -> a.komutOnceki; "durdur" -> a.komutDurdur; else -> a.komutBaslat }
+        return if (acik) islem else null
+    }
+
+    fun medyaErisimi(c: Context): Boolean =
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.packageName)
+
+    private fun oturumlar(c: Context): List<MediaController> = try {
+        c.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(c, MedyaDinleyici::class.java))
+    } catch (e: SecurityException) {
+        emptyList()
+    }
+
+    private fun baslik(m: MediaController): String {
+        val md = m.metadata ?: return ""
+        val t = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val s = md.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        return if (t.isBlank()) "" else if (s.isBlank()) t else "$t – $s"
+    }
+
+    private fun konum(m: MediaController): Long {
+        val s = m.playbackState ?: return 0L
+        if (s.state != PlaybackState.STATE_PLAYING) return s.position
+        return s.position + ((SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong()
+    }
+
+    private suspend fun baslikDegisti(m: MediaController, eski: String, sure: Long = 1600): String {
+        var gecen = 0L
+        while (gecen < sure) {
+            delay(200); gecen += 200
+            val y = baslik(m)
+            if (y.isNotBlank() && y != eski) return y
+        }
+        return baslik(m)
+    }
+
+    /** Müziği denetler; medya erişimi varsa şarkı adını da söyler. */
+    suspend fun muzik(c: Context, islem: String, ham: String): KomutSonucu {
+        val ad = "tel_muzik_$islem"
+        val liste = oturumlar(c)
+        val m = liste.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: liste.firstOrNull()
+        if (m == null) {
+            val tus = when (islem) {
+                "sonraki" -> KeyEvent.KEYCODE_MEDIA_NEXT
+                "onceki" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                "durdur" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+                else -> KeyEvent.KEYCODE_MEDIA_PLAY
+            }
+            val am = c.getSystemService(AudioManager::class.java)
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, tus))
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, tus))
+            val yazi = when (islem) {
+                "sonraki" -> "Sonraki şarkıya geçme komutu gönderildi."
+                "onceki" -> "Önceki şarkı komutu gönderildi."
+                "durdur" -> "Müzik duraklatıldı."
+                else -> "Müzik başlatıldı."
+            }
+            val ek = if (!medyaErisimi(c)) " Şarkı adını da görebilmem için Ayarlar → Özellikler ve izinler bölümünden medya erişimini ver." else ""
+            return KomutSonucu(yazi + ek, ad, ham, yazi)
+        }
+        val tc = m.transportControls
+        val once = baslik(m)
+        val yazi = when (islem) {
+            "durdur" -> {
+                tc.pause(); delay(250)
+                if (once.isBlank()) "Müzik duraklatıldı." else "Duraklatıldı: $once"
+            }
+            "baslat" -> {
+                tc.play(); delay(600)
+                val s = baslik(m).ifBlank { once }
+                if (s.isBlank()) "Müzik başlatıldı." else "Devam ediyor: $s"
+            }
+            "sonraki" -> {
+                tc.skipToNext()
+                val s = baslikDegisti(m, once)
+                if (s.isBlank()) "Sonraki şarkıya geçildi." else "Sonraki şarkı: $s"
+            }
+            else -> {
+                // Çoğu çalar, 3 saniyeden fazla ilerlemiş şarkıda "önceki"de şarkıyı başa sarar; gerçekten öncekine geçmek için iki kez basılır
+                val ilerlemis = konum(m) > 3000
+                tc.skipToPrevious()
+                if (ilerlemis) { delay(450); tc.skipToPrevious() }
+                var s = baslikDegisti(m, once)
+                if (!ilerlemis && s == once && once.isNotBlank()) { tc.skipToPrevious(); s = baslikDegisti(m, once) }
+                if (s.isBlank()) "Önceki şarkıya dönüldü." else "Önceki şarkı: $s"
+            }
+        }
+        return KomutSonucu(yazi, ad, ham, yazi)
     }
 
     // ── Arama
-    private val aramaFiilleri = setOf("ara", "arasana", "arar", "arayabilir", "arayin", "arayim", "aramak")
+    private val aramaFiili = Regex("^ara(sana|r|yabilir|yabil|bil|yin|yim|yalim|mak|sin|t|tir|bilir|sam|n)?$")
     private val dolgu = setOf(
         "lutfen", "bir", "hemen", "simdi", "bana", "telefonla", "telefon", "ile", "edit", "edith", "hey", "rehberden",
-        "rehberdeki", "kisisini", "kisiyi", "kisi", "misin", "musun", "bakalim", "icin", "istiyorum", "numarasini", "numarayi"
+        "rehberdeki", "kisisini", "kisiyi", "kisi", "misin", "musun", "bakalim", "icin", "istiyorum", "numarasini", "numarayi", "ya"
     )
     private val internet = setOf("internette", "internet", "web", "webde", "google", "googleda", "youtube", "haritada", "haritalarda", "netten")
 
+    private fun adTokenleri(tok: List<String>): List<String> = tok.filter { !aramaFiili.matches(it) && it !in dolgu }
+
     private fun ara(c: Context, tok: List<String>, ham: String, otomatik: Boolean): KomutSonucu? {
-        if (tok.none { it in aramaFiilleri }) return null
+        if (tok.none { aramaFiili.matches(it) }) return null
         if (tok.any { it in internet }) return null
-        val ad = tok.filter { it !in aramaFiilleri && it !in dolgu }
+        val ad = adTokenleri(tok)
         if (ad.isEmpty() || ad.size > 4) return null
-        if (ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return KomutSonucu(
-                "Kişileri arayabilmem için rehber izni gerekiyor. Ayarlar → Özellikler ve izinler bölümünden verebilirsin.",
-                "tel_kisi_ara", ham, "Rehber izni yok"
-            )
-        }
-        val bulunan = eslestir(c, ad)
-        if (bulunan.isEmpty()) {
-            if (tok.size > 4) return null
-            return KomutSonucu("Rehberde “${ad.joinToString(" ")}” adında biri bulunamadı.", "tel_kisi_ara", ham, "Eşleşme yok")
-        }
-        // Tek kişi ve tek numara: kesin eşleşme
-        val tekKisi = bulunan.map { it.kisiId }.distinct().size == 1
-        val numaralar = bulunan.map { son10(it.numara) }.distinct()
-        if (otomatik && tekKisi && numaralar.size == 1) return aramayiBaslat(c, bulunan.first(), ham)
-        val kartlar = bulunan.distinctBy { it.kisiId to son10(it.numara) }.take(6)
-        val cevap = if (kartlar.size == 1) "Bulduğum kişi bu; aramak için “Ara”ya dokun."
-        else "Birkaç eşleşme buldum. Hangisini arayayım? Ara’ya dokun ya da “1”, “ikinci” gibi söyle."
-        return KomutSonucu(cevap, "tel_kisi_ara", ham, "${kartlar.size} eşleşme: " + kartlar.joinToString { it.ad }, kartlar)
+        val s = kisiAra(c, ad, ham, otomatik)
+        // Hiç eşleşme yoksa ve cümle uzunsa komut sayma: yapay zekaya gitsin
+        if (s.sonuc == "Eşleşme yok" && tok.size > 4) return null
+        return s
     }
 
     private fun son10(n: String) = n.filter { it.isDigit() }.takeLast(10)
@@ -137,9 +234,11 @@ object Komutlar {
         return izinli
     }
 
-    private fun eslestir(c: Context, sorgu: List<String>): List<Kisi> {
-        class Aday(val kisi: Kisi, val tam: Boolean)
-        val adaylar = mutableListOf<Aday>()
+    // ── Rehber ve bulanık eşleştirme
+    private class RKisi(val id: Long, val ad: String, val tok: List<String>, val numaralar: List<Kisi>)
+    private class Skor(val r: RKisi, val puan: Double, val kesin: Boolean, val tam: Boolean)
+
+    private fun rehberOku(c: Context): List<RKisi> {
         val p = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
         val kolonlar = arrayOf(
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
@@ -148,55 +247,200 @@ object Komutlar {
             ContactsContract.CommonDataKinds.Phone.TYPE,
             ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
         )
+        val harita = LinkedHashMap<Long, MutableList<Kisi>>()
         c.contentResolver.query(p, kolonlar, null, null, null)?.use { cur ->
             while (cur.moveToNext()) {
                 val ad = cur.getString(1) ?: continue
                 val numara = cur.getString(2) ?: continue
-                val ct = sade(ad).split(" ").filter { it.isNotEmpty() }
-                val kalan = ct.toMutableList()
-                var hepsi = true
-                var tam = true
-                for (q in sorgu) {
-                    // kesin: aynı kelime ya da yalın hal eki almış (ahmeti ~ ahmet); kısmi: kişinin adı q ile başlıyor
-                    val e = kalan.firstOrNull { it == q || (q.startsWith(it) && it.length >= 3 && q.length - it.length <= 3) }
-                    if (e != null) { kalan.remove(e); continue }
-                    val k = kalan.firstOrNull { it.startsWith(q) && q.length >= 2 }
-                    if (k != null) { kalan.remove(k); tam = false; continue }
-                    hepsi = false; break
-                }
-                if (!hepsi) continue
-                if (kalan.isNotEmpty()) tam = false
                 val etiket = when (cur.getInt(3)) {
                     ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Cep"
                     ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Ev"
                     ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "İş"
                     else -> ""
                 }
-                adaylar.add(Aday(Kisi(ad, numara, etiket, cur.getString(4) ?: "", cur.getLong(0)), tam))
+                val id = cur.getLong(0)
+                val l = harita.getOrPut(id) { mutableListOf() }
+                if (l.none { son10(it.numara) == son10(numara) }) l.add(Kisi(ad, numara, etiket, cur.getString(4) ?: "", id))
             }
         }
-        // Tam ad eşleşmesi varsa yalnızca onlar; yoksa tüm adaylar
-        val tamlar = adaylar.filter { it.tam }
-        return (if (tamlar.isNotEmpty()) tamlar else adaylar).map { it.kisi }
+        return harita.map { (id, l) -> RKisi(id, l.first().ad, sade(l.first().ad).split(" ").filter { it.isNotEmpty() }, l) }
     }
 
-    // ── Kartlardan sesle/yazıyla seçim: "1", "ikinci", "birincisini ara"
+    /** Konuşma tanıma karışıklıklarını yumuşatır: d/t, b/p, g/k, z/s, v/f aynı sayılır; h düşer. */
+    private fun fon(s: String): String {
+        val sb = StringBuilder()
+        for (ch in s) {
+            val x = when (ch) { 'd' -> 't'; 'b' -> 'p'; 'g' -> 'k'; 'z' -> 's'; 'v' -> 'f'; 'h' -> continue; else -> ch }
+            if (sb.isEmpty() || sb.last() != x) sb.append(x)
+        }
+        return sb.toString()
+    }
+
+    private fun lev(a: String, b: String): Int {
+        var onceki = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val su = IntArray(b.length + 1)
+            su[0] = i
+            for (j in 1..b.length) {
+                su[j] = minOf(onceki[j] + 1, su[j - 1] + 1, onceki[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            onceki = su
+        }
+        return onceki[b.length]
+    }
+
+    /** 0..1 benzerlik; sorgu sözcüğünün sonundaki ek (en çok 3 harf) hafif ceza ile yok sayılır ("esadlı" ~ "esat"). */
+    private fun benzerlik(q: String, t: String): Double {
+        val b = fon(t)
+        var en = 0.0
+        for (kes in 0..3) {
+            if (q.length - kes < 2) break
+            val x = fon(q.dropLast(kes))
+            if (x.isEmpty()) break
+            en = maxOf(en, 1.0 - lev(x, b).toDouble() / maxOf(x.length, b.length) - 0.03 * kes)
+        }
+        return en
+    }
+
+    private fun skorla(sorgu: List<String>, r: RKisi): Skor? {
+        val kalan = r.tok.toMutableList()
+        var toplam = 0.0
+        var kesin = true
+        for (q in sorgu) {
+            var enIyi: String? = null
+            var puan = 0.0
+            var k = false
+            for (t in kalan) {
+                val kk = t == q || (q.startsWith(t) && t.length >= 3 && q.length - t.length <= 3)
+                val p = if (kk) 1.0 else if (q.length >= 3 && t.startsWith(q)) 0.86 else benzerlik(q, t)
+                if (p > puan) { puan = p; enIyi = t; k = kk }
+            }
+            if (enIyi == null || puan < 0.72) return null
+            kalan.remove(enIyi)
+            toplam += puan
+            if (!k) kesin = false
+        }
+        val tam = kalan.isEmpty()
+        return Skor(r, toplam / sorgu.size - (if (tam) 0.0 else 0.08), kesin, tam)
+    }
+
+    fun kisiAra(c: Context, ad: List<String>, ham: String, otomatik: Boolean): KomutSonucu {
+        if (ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            val y = "Kişileri arayabilmem için rehber izni gerekiyor. Ayarlar → Özellikler ve izinler bölümünden verebilirsin."
+            return KomutSonucu(y, "tel_kisi_ara", ham, "Rehber izni yok", modele = "Rehber izni yok; kullanıcıya izin vermesi gerektiğini söyle.")
+        }
+        val sorgu = ad.joinToString(" ")
+        val adaylar = rehberOku(c).mapNotNull { skorla(ad, it) }.sortedByDescending { it.puan }
+        if (adaylar.isEmpty()) {
+            return KomutSonucu("Rehberde “$sorgu” adına benzeyen kimse bulunamadı.", "tel_kisi_ara", ham, "Eşleşme yok",
+                modele = "Rehberde “$sorgu” adına benzeyen kimse yok.")
+        }
+        val tamlar = adaylar.filter { it.kesin && it.tam }
+        val kesinler = adaylar.filter { it.kesin }
+        val secilen: Skor? = when {
+            tamlar.size == 1 -> tamlar[0]
+            tamlar.isEmpty() && kesinler.size == 1 -> kesinler[0]
+            else -> null
+        }
+        if (otomatik && secilen != null && secilen.r.numaralar.size == 1) {
+            val s = aramayiBaslat(c, secilen.r.numaralar[0], ham)
+            return KomutSonucu(s.cevap, s.islemAd, s.girdi, s.sonuc, modele = "Arama başlatıldı: ${secilen.r.ad}.")
+        }
+        val kartlar = (if (secilen != null) secilen.r.numaralar else adaylar.flatMap { it.r.numaralar }).take(6)
+        val adlar = kartlar.map { it.ad }.distinct().joinToString(", ")
+        val cevap = when {
+            kartlar.size == 1 && secilen != null -> "${kartlar[0].ad} bulundu. Aramamı ister misin?"
+            kartlar.size == 1 -> "“$sorgu” adında kimse yok; en yakın eşleşme ${kartlar[0].ad}. Aramamı ister misin? (Evet / Hayır)"
+            else -> "Birkaç eşleşme buldum. Hangisini arayayım? Simgeye dokun ya da “1”, “ikinci” gibi söyle."
+        }
+        return KomutSonucu(cevap, "tel_kisi_ara", ham, "${kartlar.size} eşleşme: $adlar", kartlar,
+            modele = "Kartlar kullanıcıya gösterildi (${kartlar.size} eşleşme: $adlar). Kendin arama yapma; kullanıcıya kısaca " +
+                (if (kartlar.size == 1) "bu kişiyi aramamı ister misin diye sor." else "hangisini aratmak istediğini sor."))
+    }
+
+    // ── Kartlardan seçim: "1", "ikinci", "evet", "hayır", ya da kişinin adı
     private val sirali = mapOf(
         "1" to 1, "bir" to 1, "birinci" to 1, "ilk" to 1, "2" to 2, "iki" to 2, "ikinci" to 2,
         "3" to 3, "uc" to 3, "ucuncu" to 3, "4" to 4, "dort" to 4, "dorduncu" to 4,
         "5" to 5, "bes" to 5, "besinci" to 5, "6" to 6, "alti" to 6, "altinci" to 6
     )
-    private val secimDolgu = setOf("ara", "arasin", "olan", "olani", "numara", "numarali", "nolu", "lutfen", "u", "i", "si", "sini", "ni", "yi")
+    private val secimDolgu = setOf("ara", "arasin", "olan", "olani", "numara", "numarali", "nolu", "lutfen", "u", "i", "si", "sini", "ni", "yi", "bunu", "onu")
+    private val hayir = setOf("hayir", "vazgec", "iptal", "yok", "aramasin", "bosver", "istemiyorum", "yanlis", "degil", "hayir")
+    private val evet = setOf("evet", "ara", "tamam", "olur", "aransin", "arayabilirsin", "he", "hee", "aynen", "evet ara", "lutfen", "arasin", "dogru", "ok")
 
-    private fun secim(c: Context, tok: List<String>, bekleyen: List<Kisi>): KomutSonucu? {
-        if (tok.size > 3) return null
-        var n = 0
-        for (t in tok) {
-            val s = sirali[t] ?: sirali.entries.firstOrNull { (k, _) -> k.length >= 3 && t.startsWith(k) }?.value
-            if (s != null && n == 0) { n = s; continue }
-            if (t !in secimDolgu) return null
+    fun secimYaniti(c: Context, ham: String, bekleyen: List<Kisi>): KomutSonucu? {
+        val tok = sade(ham).split(" ").filter { it.isNotEmpty() }
+        if (tok.isEmpty() || tok.size > 6) return null
+        if (tok.size <= 3 && tok.any { it in hayir }) return KomutSonucu("Tamam, aramıyorum.", "tel_kisi_ara", ham, "Vazgeçildi")
+        if (bekleyen.size == 1 && tok.size <= 3 && tok.all { it in evet }) return aramayiBaslat(c, bekleyen[0], ham)
+        if (tok.size <= 3) {
+            var n = 0
+            var ok = true
+            for (t in tok) {
+                val s = sirali[t] ?: sirali.entries.firstOrNull { (k, _) -> k.length >= 3 && t.startsWith(k) }?.value
+                if (s != null && n == 0) { n = s; continue }
+                if (t !in secimDolgu) { ok = false; break }
+            }
+            if (ok && n > 0) bekleyen.getOrNull(n - 1)?.let { return aramayiBaslat(c, it, ham) }
         }
-        val k = bekleyen.getOrNull(n - 1) ?: return null
-        return aramayiBaslat(c, k, tok.joinToString(" "))
+        // Sesle tam isim söylendi: bekleyen kartlardan yalnızca biri çok iyi eşleşiyorsa onu ara
+        val ad = adTokenleri(tok).filter { it !in secimDolgu }
+        if (ad.isNotEmpty()) {
+            val puanlar = bekleyen.distinctBy { it.kisiId }.mapNotNull { k ->
+                skorla(ad, RKisi(k.kisiId, k.ad, sade(k.ad).split(" ").filter { it.isNotEmpty() }, listOf(k)))?.let { k to it.puan }
+            }.sortedByDescending { it.second }
+            val en = puanlar.firstOrNull()
+            if (en != null && en.second >= 0.9 && (puanlar.size == 1 || en.second - puanlar[1].second >= 0.08)) {
+                val numaralar = bekleyen.filter { it.kisiId == en.first.kisiId }
+                if (numaralar.size == 1) return aramayiBaslat(c, numaralar[0], ham)
+            }
+        }
+        return null
+    }
+
+    // ── Yapay zeka araçları (yapay zeka açıkken)
+    fun aracBildirimleri(a: Ayarlar): List<GeminiArac> {
+        if (!a.telefonKomutlari || !a.komutYZ) return emptyList()
+        val liste = mutableListOf<GeminiArac>()
+        if (a.komutFener) liste.add(
+            GeminiArac(
+                "telefon_fener",
+                "Telefonun el fenerini (flaş ışığını) açar ya da kapatır. Kullanıcı feneri/ışığı yakmak, açmak, söndürmek ya da kapatmak isterse MUTLAKA bu aracı çağır.",
+                JSONObject().put("type", "object").put("properties", JSONObject().put("durum", JSONObject().put("type", "string").put("enum", org.json.JSONArray(listOf("ac", "kapat"))).put("description", "ac veya kapat")))
+                    .put("required", org.json.JSONArray().put("durum"))
+            )
+        )
+        val muzikler = listOfNotNull(
+            if (a.komutBaslat) "baslat" else null, if (a.komutDurdur) "durdur" else null,
+            if (a.komutSonraki) "sonraki" else null, if (a.komutOnceki) "onceki" else null
+        )
+        if (muzikler.isNotEmpty()) liste.add(
+            GeminiArac(
+                "telefon_muzik",
+                "Telefonda çalan müziği denetler: başlat/devam ettir, durdur, sonraki şarkı, önceki şarkı. Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; hangi şarkıya geçildiği sonuçta yazar.",
+                JSONObject().put("type", "object").put("properties", JSONObject().put("islem", JSONObject().put("type", "string").put("enum", org.json.JSONArray(muzikler)).put("description", "baslat, durdur, sonraki veya onceki")))
+                    .put("required", org.json.JSONArray().put("islem"))
+            )
+        )
+        if (a.komutAra) liste.add(
+            GeminiArac(
+                "telefon_kisi_ara",
+                "Rehberdeki bir kişiyi telefonla arar. Kullanıcı birini aramak isterse MUTLAKA bu aracı çağır. Kullanıcının sesi yazıya çevrildiği için isim yanlış yazılmış olabilir (ör. Esat yerine Esadlı); sen en olası ismi yaz, eşleştirmeyi araç yapar. Tek bir kesin eşleşme varsa arar, belirsizse kullanıcıya kartlar gösterir.",
+                JSONObject().put("type", "object").put("properties", JSONObject().put("isim", JSONObject().put("type", "string").put("description", "Aranacak kişinin adı")))
+                    .put("required", org.json.JSONArray().put("isim"))
+            )
+        )
+        return liste
+    }
+
+    suspend fun arac(c: Context, ad: String, args: JSONObject, a: Ayarlar, ham: String): KomutSonucu = when (ad) {
+        "telefon_fener" -> feneriAyarla(c, args.optString("durum") == "ac", ham)
+        "telefon_muzik" -> muzik(c, args.optString("islem").ifBlank { "baslat" }, ham)
+        else -> {
+            val tok = sade(args.optString("isim")).split(" ").filter { it.isNotEmpty() }
+            val ad2 = adTokenleri(tok)
+            if (ad2.isEmpty()) KomutSonucu("Kimi arayacağımı anlayamadım.", "tel_kisi_ara", ham, "İsim yok")
+            else kisiAra(c, ad2, ham, a.otomatikArama)
+        }
     }
 }

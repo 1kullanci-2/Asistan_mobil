@@ -93,6 +93,22 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 drawCircle(Color(0xFFC194A3), 2.6f * u, Offset(15f * u, 16f * u))
                 drawCircle(renk, 2.6f * u, Offset(15f * u, 16f * u), style = kalem)
             }
+            "telefon" -> { // ahize
+                val p = Path()
+                p.moveTo(6.6f * u, 3.5f * u)
+                p.lineTo(9.4f * u, 3.5f * u)
+                p.lineTo(10.6f * u, 7.6f * u)
+                p.lineTo(8.6f * u, 9.2f * u)
+                p.cubicTo(9.6f * u, 11.3f * u, 11.2f * u, 13.0f * u, 14.8f * u, 15.4f * u)
+                p.lineTo(16.4f * u, 13.4f * u)
+                p.lineTo(20.5f * u, 14.6f * u)
+                p.lineTo(20.5f * u, 17.4f * u)
+                p.cubicTo(20.5f * u, 19.0f * u, 19.2f * u, 20.5f * u, 17.4f * u, 20.5f * u)
+                p.cubicTo(10.0f * u, 20.0f * u, 4.0f * u, 14.0f * u, 3.5f * u, 6.6f * u)
+                p.cubicTo(3.5f * u, 4.8f * u, 5.0f * u, 3.5f * u, 6.6f * u, 3.5f * u)
+                p.close()
+                drawPath(p, renk)
+            }
             "kapat" -> {
                 drawLine(renk, Offset(6f * u, 6f * u), Offset(18f * u, 18f * u), 2.2f * u, StrokeCap.Round)
                 drawLine(renk, Offset(18f * u, 6f * u), Offset(6f * u, 18f * u), 2.2f * u, StrokeCap.Round)

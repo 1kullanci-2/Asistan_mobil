@@ -143,6 +143,7 @@ object Motor : DinleyiciGeri {
     var izinMikrofon by mutableStateOf(false)
     var izinRehber by mutableStateOf(false)
     var izinArama by mutableStateOf(false)
+    var izinMedya by mutableStateOf(false)
     var izinBildirim by mutableStateOf(false)
     var asistanSecili by mutableStateOf(false)
     var pilMuaf by mutableStateOf(false)
@@ -287,6 +288,7 @@ object Motor : DinleyiciGeri {
         izinMikrofon = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         izinRehber = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        izinMedya = Komutlar.medyaErisimi(ctx)
         izinArama = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         izinBildirim = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
             ctx, android.Manifest.permission.POST_NOTIFICATIONS
@@ -620,6 +622,16 @@ object Motor : DinleyiciGeri {
 
     /** Telefon komutunun sonucunu sohbete yazar (yapay zekaya gitmeden). */
     private fun telefonKomutu(kayit: SohbetKaydi, ks: KomutSonucu, sesli: Boolean) {
+        val bekle = ks.sonradan
+        if (bekle != null) {
+            // Müzik gibi bekleme gerektiren komutlar: sonuç hazır olunca yazılır
+            if (aktif === kayit) { fazAyarla(Faz.ISLE); adim = "Müzik denetleniyor…" }
+            scope.launch {
+                val son = runCatching { bekle() }.getOrElse { KomutSonucu("Müzik denetlenemedi.", ks.islemAd, ks.girdi, it.message ?: "Hata") }
+                telefonKomutu(kayit, son, sesli)
+            }
+            return
+        }
         val detayId = UUID.randomUUID().toString().take(10)
         IslemDetay.ekle(detayId, Detay(ks.islemAd, ks.girdi, ks.sonuc))
         bekleyenKisiler = ks.kisiler
@@ -841,7 +853,12 @@ object Motor : DinleyiciGeri {
         ekle(kayit, Mesaj(true, m))
         hata = null
         if (ayarlar.telefonKomutlari) {
-            val ks = runCatching { Komutlar.dene(ctx, m, bekleyenKisiler, ayarlar.otomatikArama) }.getOrNull()
+            // Kartlardan seçim yanıtları (1, ikinci, evet, hayır, isim) her zaman yerelde işlenir; diğer komutlar yapay zeka kapalıysa ya da internet yoksa
+            val bek = bekleyenKisiler
+            val ks = runCatching {
+                (if (bek.isNotEmpty()) Komutlar.secimYaniti(ctx, m, bek) else null)
+                    ?: (if (!(ayarlar.komutYZ && Ag.bagliMi(ctx))) Komutlar.dene(ctx, m, ayarlar) else null)
+            }.getOrNull()
             if (ks != null) { telefonKomutu(kayit, ks, sesli); return }
         }
         bekleyenKisiler = emptyList()
@@ -903,6 +920,7 @@ object Motor : DinleyiciGeri {
             var sonCevap = ""
             val kullanilan = linkedSetOf<String>()
             val detayId = UUID.randomUUID().toString().take(10)
+            var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
             if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = ""; canliDetayId = detayId }
             val konus = sesli || !ayarlar.sadeceSesliKomutta
             val cumleler = Channel<String>(Channel.UNLIMITED)
@@ -1010,6 +1028,19 @@ object Motor : DinleyiciGeri {
                                         adimYaz(""); islemBitti()
                                     }
                                 }
+                                if (ad.startsWith("telefon_")) {
+                                    if (aktif === kayit) islemEtiket = "Telefon komutu çalışıyor…"
+                                    adimYaz("Telefon komutu çalışıyor")
+                                    try {
+                                        val ks = Komutlar.arac(ctx, ad, args, ayarlar, m)
+                                        islemBasla(ks.islemAd, ks.cevap)
+                                        IslemDetay.ekle(detayId, Detay(ks.islemAd, args.toString(), ks.sonuc))
+                                        if (ks.kisiler.isNotEmpty()) kartlar = ks.kisiler
+                                        return@cagir ks.modele.ifBlank { ks.cevap }
+                                    } finally {
+                                        adimYaz(""); islemBitti()
+                                    }
+                                }
                                 val (ist, gercek, bag) = esle[ad] ?: return@cagir "Bilinmeyen araç: $ad"
                                 if (ayarlar.mcpSilmeOnayi && "sil" in gercek.lowercase().split("_")) {
                                     if (!onayIste("“$gercek” aracı çalıştırılsın mı? (silme işlemi)")) {
@@ -1045,7 +1076,8 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId))
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar))
+                        if (kartlar.isNotEmpty()) bekleyenKisiler = kartlar
                         detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
                         if (aktif === kayit) akanMetin = ""
@@ -1065,7 +1097,7 @@ object Motor : DinleyiciGeri {
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
                         if (yarim.isNotEmpty()) {
-                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId))
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar))
                             detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         }
                     }
@@ -1330,6 +1362,7 @@ object Motor : DinleyiciGeri {
     private fun mcpAraclari(): Pair<List<GeminiArac>, Map<String, Triple<McpIstemci, String, Baglanti>>> {
         val liste = mutableListOf<GeminiArac>()
         val esle = mutableMapOf<String, Triple<McpIstemci, String, Baglanti>>()
+        liste.addAll(Komutlar.aracBildirimleri(ayarlar))
         liste.add(
             GeminiArac(
                 "web_ara",

@@ -278,11 +278,51 @@ fun SayfaPanel(geri: () -> Unit) {
     var surekli by remember { mutableStateOf(a.surekliDinleme) }
     var telKomut by remember { mutableStateOf(a.telefonKomutlari) }
     var otoArama by remember { mutableStateOf(a.otomatikArama) }
+    var kFener by remember { mutableStateOf(a.komutFener) }
+    var kAra by remember { mutableStateOf(a.komutAra) }
+    var kBaslat by remember { mutableStateOf(a.komutBaslat) }
+    var kDurdur by remember { mutableStateOf(a.komutDurdur) }
+    var kSonraki by remember { mutableStateOf(a.komutSonraki) }
+    var kOnceki by remember { mutableStateOf(a.komutOnceki) }
+    var kYZ by remember { mutableStateOf(a.komutYZ) }
     val izinIste = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
     ) { Motor.izinYenile() }
     SayfaCerceve("Özellikler ve izinler", geri) {
         BolumEtiketi("ÖZELLİKLER")
+        Bolum(
+            "Telefon komutları",
+            "Fener, rehberden arama ve müzik denetimi. Örnekler: “feneri yak”, “ışığı söndür”, “Ali’yi ara”, “sonraki”, “durdur”. " +
+                "Aşağıdan her komutu ayrı ayrı açıp kapatabilirsin."
+        ) {
+            Anahtarli("Telefon komutlarını kullan", null, telKomut) { telKomut = it; a.telefonKomutlari = it }
+            if (telKomut) {
+                Anahtarli("Fener (aç / kapat)", null, kFener) { kFener = it; a.komutFener = it }
+                Anahtarli("Kişi arama", null, kAra) { kAra = it; a.komutAra = it }
+                Anahtarli("Müziği başlat / devam ettir", null, kBaslat) { kBaslat = it; a.komutBaslat = it }
+                Anahtarli("Müziği durdur", null, kDurdur) { kDurdur = it; a.komutDurdur = it }
+                Anahtarli("Sonraki şarkı", null, kSonraki) { kSonraki = it; a.komutSonraki = it }
+                Anahtarli("Önceki şarkı", null, kOnceki) { kOnceki = it; a.komutOnceki = it }
+                Anahtarli(
+                    "Kesin eşleşmede otomatik ara",
+                    "Rehberde söylenen isimle tek bir kişi ve tek numara kesin eşleşirse arama hemen başlar. Kapalıysa ya da eşleşme belirsizse kartlar gösterilir, sen seçersin.",
+                    otoArama
+                ) { otoArama = it; a.otomatikArama = it }
+                Anahtarli(
+                    "İnternet varken komutları yapay zekaya gönder",
+                    if (kYZ) "Açıkken komutlar yapay zekaya gider; dil sürçmesi ya da yanlış duyulan sözcükler tahmin edilerek toparlanır, doğruluk artar. İnternet yokken komutlar yine telefonda çalışır."
+                    else "Kapalıyken komutlar yapay zekaya gönderilmez, her zaman telefonda anında çalışır; ancak doğruluk daha düşük olur (yanlış duyulan sözcükler tam anlaşılamayabilir).",
+                    kYZ
+                ) { kYZ = it; a.komutYZ = it }
+            }
+            Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
+                a.telefonKomutlari = true; telKomut = true; a.otomatikArama = true; otoArama = true
+                a.komutFener = true; kFener = true; a.komutAra = true; kAra = true
+                a.komutBaslat = true; kBaslat = true; a.komutDurdur = true; kDurdur = true
+                a.komutSonraki = true; kSonraki = true; a.komutOnceki = true; kOnceki = true
+                a.komutYZ = true; kYZ = true
+            }
+        }
         Bolum(
             "Sürekli dinleme",
             "Açıksa uygulama kapalıyken de “hey edit” dinlenir; bildirimde mikrofon göstergesi görünür ve pil daha çok harcanır. " +
@@ -295,21 +335,6 @@ fun SayfaPanel(geri: () -> Unit) {
             Dugme("Paneli şimdi dene", DugmeTuru.BIRINCIL) { Panel.dene() }
             Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
                 a.panelGoster = true; panel = true
-            }
-        }
-        Bolum(
-            "Telefon komutları",
-            "Fener, rehberden arama ve müzik denetimi gibi komutlar internet ve yapay zeka olmadan, anında çalışır. " +
-                "Örnekler: “feneri aç”, “Ahmet’i ara”, “müziği durdur”, “sonraki şarkı”."
-        ) {
-            Anahtarli("Telefon komutlarını kullan", null, telKomut) { telKomut = it; a.telefonKomutlari = it }
-            Anahtarli(
-                "Kesin eşleşmede otomatik ara",
-                "Rehberde söylenen isimle tek bir kişi ve tek numara eşleşirse arama hemen başlar. Kapalıysa ya da birden fazla eşleşme varsa kartlar gösterilir, sen seçersin.",
-                otoArama
-            ) { otoArama = it; a.otomatikArama = it }
-            Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
-                a.telefonKomutlari = true; telKomut = true; a.otomatikArama = true; otoArama = true
             }
         }
         BolumEtiketi("İZİNLER")
@@ -340,6 +365,16 @@ fun SayfaPanel(geri: () -> Unit) {
             }
             Satir("Rehber", "Kişi adıyla aramak için.") {
                 Etiket(if (Motor.izinRehber) "verildi ✓" else "yok", if (Motor.izinRehber) "ok" else "gri")
+            }
+            Satir("Medya erişimi", "Müzik komutlarında şarkı adını söylemek için. Bildirim içeriği okunmaz.") {
+                Etiket(if (Motor.izinMedya) "verildi ✓" else "yok", if (Motor.izinMedya) "ok" else "gri")
+            }
+            if (!Motor.izinMedya) {
+                Dugme("Medya erişimini aç", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
+                    runCatching {
+                        Motor.ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
             }
             Satir("Telefon (arama)", "Aramayı doğrudan başlatmak için; yoksa numara arama ekranında hazır açılır.") {
                 Etiket(if (Motor.izinArama) "verildi ✓" else "yok", if (Motor.izinArama) "ok" else "gri")

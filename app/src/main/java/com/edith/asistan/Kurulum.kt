@@ -68,7 +68,7 @@ private val IPUCLARI = listOf(
  * Yeni bir adım eklerken TUMU listesine doğru sıraya ekle; ESKILER'e EKLEME.
  */
 object KurulumAdimlari {
-    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "bildirim", "asistan", "pil", "anahtar", "model")
+    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "bildirim", "asistan", "pil", "anahtar", "model")
     /** Rehber adımından önce var olan adımlar: eski kurulumu bitirmiş kullanıcılar bunları görmüş sayılır. */
     val ESKILER = setOf("hos", "tanitim", "mik", "bildirim", "asistan", "pil", "anahtar", "model")
 
@@ -162,6 +162,18 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                                 onIzin(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE))
                             }
                             Aciklama("İstemezsen sonradan Ayarlar → Özellikler ve izinler bölümünden değiştirebilirsin; telefon komutlarını orada kapatabilirsin de.")
+                        }
+                        "medya" -> {
+                            Simge("canli", Krem, Modifier.size(56.dp))
+                            Text("Müzik denetimi", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                            Aciklama("“Sonraki”, “önceki”, “durdur” gibi komutlarda hangi şarkıya geçildiğini söyleyebilmem ve “önceki”de şarkıyı doğru geri alabilmem için medya erişimi gerekir. Bildirimlerin içeriği okunmaz ve saklanmaz; yalnızca çalan şarkının adına bakılır.")
+                            if (Motor.izinMedya) Durum("Medya erişimi verildi")
+                            else KurulumDugme("Medya erişimini aç", true) {
+                                runCatching {
+                                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                }
+                            }
+                            Aciklama("İstemezsen sorun değil: müzik komutları yine çalışır, yalnızca şarkı adı söylenmez. Sonradan Ayarlar → Özellikler ve izinler bölümünden verebilirsin.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))

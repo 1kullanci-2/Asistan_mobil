@@ -497,6 +497,10 @@ fun islemAdi(s: String): String = when (s) {
     "tel_ara" -> "Arama başlatıldı"
     "tel_kisi_ara" -> "Rehberde kişi arandı"
     "tel_muzik" -> "Müzik denetlendi"
+    "tel_muzik_baslat" -> "Müzik başlatıldı"
+    "tel_muzik_durdur" -> "Müzik durduruldu"
+    "tel_muzik_sonraki" -> "Sonraki şarkıya geçildi"
+    "tel_muzik_onceki" -> "Önceki şarkıya dönüldü"
     else -> islemAdiGenel(s)
 }
 
@@ -559,8 +563,9 @@ fun KisiKartlari(kisiler: List<Kisi>) {
                     Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara, color = SolukKoyu, fontSize = 12.sp)
                 }
                 Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(Vurgu).clickable { Motor.kisiAra(k) }.padding(horizontal = 16.dp, vertical = 8.dp)
-                ) { Text("Ara", color = KremAcik, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                    Modifier.size(42.dp).clip(CircleShape).background(Vurgu).clickable { Motor.kisiAra(k) },
+                    contentAlignment = Alignment.Center
+                ) { Simge("telefon", KremAcik, Modifier.size(20.dp)) }
             }
         }
     }

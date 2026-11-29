@@ -174,6 +174,28 @@ class Ayarlar(ctx: Context) {
     var telefonKomutlari: Boolean
         get() = bool("telefon_komutlari", true)
         set(v) = bool("telefon_komutlari", true, v)
+    var komutFener: Boolean
+        get() = bool("komut_fener", true)
+        set(v) = bool("komut_fener", true, v)
+    var komutAra: Boolean
+        get() = bool("komut_ara", true)
+        set(v) = bool("komut_ara", true, v)
+    var komutBaslat: Boolean
+        get() = bool("komut_baslat", true)
+        set(v) = bool("komut_baslat", true, v)
+    var komutDurdur: Boolean
+        get() = bool("komut_durdur", true)
+        set(v) = bool("komut_durdur", true, v)
+    var komutSonraki: Boolean
+        get() = bool("komut_sonraki", true)
+        set(v) = bool("komut_sonraki", true, v)
+    var komutOnceki: Boolean
+        get() = bool("komut_onceki", true)
+        set(v) = bool("komut_onceki", true, v)
+    /** İnternet varken komutlar da yapay zekaya gider; yanlış duyulan sözcükleri model toparlar. */
+    var komutYZ: Boolean
+        get() = bool("komut_yz", true)
+        set(v) = bool("komut_yz", true, v)
     var otomatikArama: Boolean
         get() = bool("otomatik_arama", true)
         set(v) = bool("otomatik_arama", true, v)
