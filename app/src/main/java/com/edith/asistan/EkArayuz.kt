@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -293,7 +294,7 @@ fun EkCizim(e: Ek, bitti: (Ek?) -> Unit) {
             Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             androidx.compose.foundation.Canvas(
                 Modifier.fillMaxSize().pointerInput(renk) {
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragStart = { aktif = listOf(foto(it)) },
                         onDrag = { degisim, _ -> aktif = aktif + foto(degisim.position) },
                         onDragEnd = { if (aktif.isNotEmpty()) cizgiler.add(Cizgi(renk, aktif)); aktif = emptyList() },
