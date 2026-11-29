@@ -25,6 +25,9 @@ import java.util.Locale
 /** Sohbette küçük kartla gösterilen rehber kişisi. */
 data class Kisi(val ad: String, val numara: String, val etiket: String = "", val foto: String = "", val kisiId: Long = 0)
 
+/** Sohbette küçük kartla gösterilen şarkı: kapak (yerel dosya yolu), ad, sanatçı ve durum ("Çalıyor" / "Duraklatıldı"). */
+data class Sarki(val baslik: String, val sanatci: String, val kapak: String = "", val durum: String = "")
+
 class KomutSonucu(
     val cevap: String,
     val islemAd: String,
@@ -34,7 +37,8 @@ class KomutSonucu(
     /** Yapay zekaya (araç sonucu olarak) giden metin; boşsa [cevap] kullanılır. */
     val modele: String = "",
     /** Bekleme gerektiren işlemler (müzik) için: sonucu sonradan üretir. */
-    val sonradan: (suspend () -> KomutSonucu)? = null
+    val sonradan: (suspend () -> KomutSonucu)? = null,
+    val sarki: Sarki? = null
 )
 
 /**
@@ -142,6 +146,31 @@ object Komutlar {
         return baslik(m)
     }
 
+    /** Çalan şarkının kartı: ad, sanatçı ve (varsa) kapak resmi; kapak küçültülüp yerelde saklanır. */
+    private fun sarkiOku(c: Context, m: MediaController, durum: String): Sarki? {
+        val md = m.metadata ?: return null
+        val t = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        if (t.isBlank()) return null
+        val s = md.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty().ifBlank { md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty() }
+        val kapak = runCatching {
+            val b = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            if (b == null) "" else {
+                val klasor = java.io.File(c.filesDir, "kapaklar").also { it.mkdirs() }
+                val dosya = java.io.File(klasor, "${(t + "|" + s).hashCode().toUInt().toString(16)}.jpg")
+                if (!dosya.exists()) {
+                    val oran = 240f / maxOf(b.width, b.height)
+                    val k = if (oran < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * oran).toInt().coerceAtLeast(1), (b.height * oran).toInt().coerceAtLeast(1), true) else b
+                    dosya.outputStream().use { k.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                    // önbellek şişmesin: en eski kapakları sil
+                    klasor.listFiles()?.sortedBy { it.lastModified() }?.dropLast(80)?.forEach { it.delete() }
+                }
+                dosya.absolutePath
+            }
+        }.getOrDefault("")
+        return Sarki(t, s, kapak, durum)
+    }
+
     /** Müziği denetler; medya erişimi varsa şarkı adını da söyler. */
     suspend fun muzik(c: Context, islem: String, ham: String): KomutSonucu {
         val ad = "tel_muzik_$islem"
@@ -193,7 +222,7 @@ object Komutlar {
                 if (s.isBlank()) "Önceki şarkıya dönüldü." else "Önceki şarkı: $s"
             }
         }
-        return KomutSonucu(yazi, ad, ham, yazi)
+        return KomutSonucu(yazi, ad, ham, yazi, sarki = sarkiOku(c, m, if (islem == "durdur") "Duraklatıldı" else "Çalıyor"))
     }
 
     // ── Arama

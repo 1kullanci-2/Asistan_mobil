@@ -27,6 +27,7 @@ object Depo {
         k.mesajlar.forEach {
             m.put(
                 JSONObject().put("k", it.kullanici).put("m", it.metin).put("a", JSONArray(it.araclar)).put("n", it.not).put("d", it.detayId)
+                    .put("s", it.sarki?.let { x -> JSONObject().put("b", x.baslik).put("a", x.sanatci).put("k", x.kapak).put("d", x.durum) } ?: JSONObject.NULL)
                     .put("c", JSONArray(it.kisiler.map { x -> JSONObject().put("a", x.ad).put("n", x.numara).put("e", x.etiket).put("f", x.foto).put("i", x.kisiId) }))
             )
         }
@@ -60,7 +61,8 @@ object Depo {
                     Mesaj(
                         j.getBoolean("k"), j.getString("m"), (0 until a.length()).map { i -> a.getString(i) }, j.optBoolean("n"),
                         j.optString("d"),
-                        (0 until cd.length()).map { i -> cd.getJSONObject(i).let { x -> Kisi(x.optString("a"), x.optString("n"), x.optString("e"), x.optString("f"), x.optLong("i")) } }
+                        (0 until cd.length()).map { i -> cd.getJSONObject(i).let { x -> Kisi(x.optString("a"), x.optString("n"), x.optString("e"), x.optString("f"), x.optLong("i")) } },
+                        j.optJSONObject("s")?.let { x -> Sarki(x.optString("b"), x.optString("a"), x.optString("k"), x.optString("d")) }
                     )
                 }.toMutableList()
                 SohbetKaydi(

@@ -24,7 +24,8 @@ data class Mesaj(
     val araclar: List<String> = emptyList(),
     val not: Boolean = false,
     val detayId: String = "",
-    val kisiler: List<Kisi> = emptyList()
+    val kisiler: List<Kisi> = emptyList(),
+    val sarki: Sarki? = null
 )
 
 /** Web aramasının sonucu: modele giden özet metin ve kullanıcıya gösterilecek kaynaklar. */

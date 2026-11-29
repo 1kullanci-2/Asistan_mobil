@@ -635,7 +635,7 @@ object Motor : DinleyiciGeri {
         val detayId = UUID.randomUUID().toString().take(10)
         IslemDetay.ekle(detayId, Detay(ks.islemAd, ks.girdi, ks.sonuc))
         bekleyenKisiler = ks.kisiler
-        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler))
+        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler, sarki = ks.sarki))
         detayiKaydet(kayit, detayId, true)
         if (aktif === kayit) { akanMetin = ""; adim = ""; fazAyarla(Faz.BOS) }
         if (sesli && mikAcik && ks.kisiler.isNotEmpty()) dinleyici?.takipIste()
@@ -921,6 +921,7 @@ object Motor : DinleyiciGeri {
             val kullanilan = linkedSetOf<String>()
             val detayId = UUID.randomUUID().toString().take(10)
             var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
+            var sarkiKarti: Sarki? = null           // müzik komutunun gösterdiği şarkı kartı
             if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = ""; canliDetayId = detayId }
             val konus = sesli || !ayarlar.sadeceSesliKomutta
             val cumleler = Channel<String>(Channel.UNLIMITED)
@@ -1036,6 +1037,7 @@ object Motor : DinleyiciGeri {
                                         islemBasla(ks.islemAd, ks.cevap)
                                         IslemDetay.ekle(detayId, Detay(ks.islemAd, args.toString(), ks.sonuc))
                                         if (ks.kisiler.isNotEmpty()) kartlar = ks.kisiler
+                                        if (ks.sarki != null) sarkiKarti = ks.sarki
                                         return@cagir ks.modele.ifBlank { ks.cevap }
                                     } finally {
                                         adimYaz(""); islemBitti()
@@ -1076,7 +1078,7 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar))
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti))
                         if (kartlar.isNotEmpty()) bekleyenKisiler = kartlar
                         detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
@@ -1097,7 +1099,7 @@ object Motor : DinleyiciGeri {
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
                         if (yarim.isNotEmpty()) {
-                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar))
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti))
                             detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         }
                     }

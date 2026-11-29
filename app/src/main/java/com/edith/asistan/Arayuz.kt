@@ -469,6 +469,7 @@ fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Uni
         }
         AsistanMetni(m.metin)
         if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler)
+        m.sarki?.let { SarkiKarti(it) }
     }
 }
 
@@ -531,6 +532,32 @@ private fun IslemDetayi(d: Detay) {
         if (d.sonuc.isNotBlank()) {
             Text(if (web) "Özet" else if (tel) "Sonuç" else "Dönen sonuç", color = SolukKoyu, fontSize = 11.sp)
             Text(d.sonuc.take(if (web) 500 else 700) + if (d.sonuc.length > (if (web) 500 else 700)) "…" else "", color = MetinKoyu, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+/** Müzik komutundan sonra çalan şarkı: kapak, ad, sanatçı ve durum. */
+@Composable
+fun SarkiKarti(s: Sarki) {
+    val kapak by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, s.kapak) {
+        value = if (s.kapak.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { android.graphics.BitmapFactory.decodeFile(s.kapak) }.getOrNull()
+        }
+    }
+    val sekil = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(sekil).background(Color.White).border(1.dp, KremKoyu, sekil).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
+            val b = kapak
+            if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Text("♪", color = Vurgu, fontSize = 24.sp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (s.durum.isNotBlank()) Text(s.durum, color = Vurgu, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(s.baslik, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (s.sanatci.isNotBlank()) Text(s.sanatci, color = SolukKoyu, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
