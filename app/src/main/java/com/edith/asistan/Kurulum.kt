@@ -68,7 +68,7 @@ private val IPUCLARI = listOf(
  * Yeni bir adım eklerken TUMU listesine doğru sıraya ekle; ESKILER'e EKLEME.
  */
 object KurulumAdimlari {
-    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "hitap", "bildirim", "asistan", "pil", "anahtar", "model")
+    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "hitap", "dosya", "bildirim", "asistan", "pil", "anahtar", "model")
     /** Rehber adımından önce var olan adımlar: eski kurulumu bitirmiş kullanıcılar bunları görmüş sayılır. */
     val ESKILER = setOf("hos", "tanitim", "mik", "bildirim", "asistan", "pil", "anahtar", "model")
 
@@ -182,6 +182,12 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             var hitap by remember { mutableStateOf(Motor.ayarlar.hitap) }
                             Alan(hitap, { hitap = it; Motor.ayarlar.hitap = it }, "Örn. Efendim")
                             Aciklama("Sonradan Ayarlar → Profil ve görünüm bölümünden değiştirebilirsin.")
+                        }
+                        "dosya" -> {
+                            Simge("arti", Krem, Modifier.size(56.dp))
+                            Text("Fotoğraf ve dosya paylaşımı", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                            Aciklama("Yazı kutusunun solundaki “+” düğmesiyle kamera, fotoğraflar ve dosyalar mesaja eklenebilir. Birden fazla fotoğraf seçebilirsin; ses ve metin dosyaları da gönderilir.")
+                            Aciklama("Fotoğraflar ve dosyalar sistemin kendi seçicisinden gelir, bu yüzden önceden izin gerekmez. Kamera için izin ilk kullanımda sorulur.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))

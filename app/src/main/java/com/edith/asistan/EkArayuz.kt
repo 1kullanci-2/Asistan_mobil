@@ -16,7 +16,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -229,8 +230,19 @@ fun EkGoruntuleyici() {
             var olcek by remember { mutableStateOf(1f) }
             val b = ekResmi(g.first[s], 1800)
             Box(
+                // Yalnızca iki parmakla yakınlaştırma yakalanır; tek parmak kaydırması sayfa geçişine kalır
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTransformGestures { _, _, z, _ -> olcek = (olcek * z).coerceIn(1f, 4f) }
+                    androidx.compose.foundation.gestures.awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val olay = awaitPointerEvent()
+                            if (olay.changes.count { it.pressed } > 1) {
+                                olcek = (olcek * olay.calculateZoom()).coerceIn(1f, 4f)
+                                olay.changes.forEach { it.consume() }
+                            }
+                        } while (olay.changes.any { it.pressed })
+                        if (olcek < 1.05f) olcek = 1f
+                    }
                 },
                 contentAlignment = Alignment.Center
             ) {
