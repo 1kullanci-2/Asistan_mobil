@@ -23,9 +23,10 @@ if os.path.isdir("surum_notlari"):
 def sira(s):
     return [int(x) if x.isdigit() else 0 for x in re.split(r"[.]", s)]
 
+ILK = 15   # sürüm geçmişi 0.3.15'ten başlar; daha eskiler hiçbir zaman gösterilmez
 cikti = []
 for s in sorted(bolumler, key=sira, reverse=True):
-    if s == simdiki:
+    if s == simdiki or sira(s)[-1] < ILK:
         continue
     cikti.append("## " + s)
     cikti.extend(bolumler[s])

@@ -100,7 +100,7 @@ object Guncelleme {
             } else if (ad != null && satir.startsWith("- ")) maddeler.add(satir.removePrefix("- ").trim())
         }
         bitir()
-        return liste.sortedByDescending { no(it.surum) }   // sürüm geçmişi: yayındaki tüm kayıtlar
+        return liste.filter { no(it.surum) >= 15 }.sortedByDescending { no(it.surum) }   // sürüm geçmişi 0.3.15'ten başlar
     }
 
     private fun yeniSurum(uzak: String, yerel: String): Boolean {
