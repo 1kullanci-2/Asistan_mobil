@@ -192,6 +192,13 @@ class Ayarlar(ctx: Context) {
     var komutOnceki: Boolean
         get() = bool("komut_onceki", true)
         set(v) = bool("komut_onceki", true, v)
+    var komutSira: Boolean
+        get() = bool("komut_sira", true)
+        set(v) = bool("komut_sira", true, v)
+    /** Asistanın kullanıcıya hitap şekli (örn. "Efendim"); boşsa özel bir hitap kullanılmaz. */
+    var hitap: String
+        get() = oku("hitap")
+        set(v) { sp.edit().putString("hitap", v.trim()).apply() }
     /** İnternet varken komutlar da yapay zekaya gider; yanlış duyulan sözcükleri model toparlar. */
     var komutYZ: Boolean
         get() = bool("komut_yz", true)

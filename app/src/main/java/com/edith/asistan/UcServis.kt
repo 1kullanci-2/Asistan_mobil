@@ -49,7 +49,7 @@ object UcServis {
         val model = modelAdi.ifBlank { cfg.varsayilanModel }
 
         val messages = JSONArray()
-        val system = Gemini.sistem(ozet, ilkMesaj, false)
+        val system = Gemini.sistem(ozet, ilkMesaj, false, ayar.hitap)
         messages.put(JSONObject().put("role", "system").put("content", system))
         gecmis.forEach {
             messages.put(

@@ -28,6 +28,9 @@ data class Kisi(val ad: String, val numara: String, val etiket: String = "", val
 /** Sohbette küçük kartla gösterilen şarkı: kapak (yerel dosya yolu), ad, sanatçı ve durum ("Çalıyor" / "Duraklatıldı"). */
 data class Sarki(val baslik: String, val sanatci: String, val kapak: String = "", val durum: String = "")
 
+/** Müzik uygulamasının çalma sırasındaki bir şarkı (kartta "çal" düğmesiyle atlanabilir). */
+data class SiraSarki(val id: Long, val baslik: String, val sanatci: String, val kapak: String = "")
+
 class KomutSonucu(
     val cevap: String,
     val islemAd: String,
@@ -38,7 +41,8 @@ class KomutSonucu(
     val modele: String = "",
     /** Bekleme gerektiren işlemler (müzik) için: sonucu sonradan üretir. */
     val sonradan: (suspend () -> KomutSonucu)? = null,
-    val sarki: Sarki? = null
+    val sarki: Sarki? = null,
+    val sira: List<SiraSarki> = emptyList()
 )
 
 /**
@@ -102,6 +106,9 @@ object Komutlar {
     private fun muzikKomutu(tok: List<String>, a: Ayarlar): String? {
         val konu = tok.any { it.startsWith("muzik") || it.startsWith("sarki") || it.startsWith("parca") }
         val tekil = tok.size <= 3 && tok.all { it in muzikSerbest }
+        val liste = tok.any { it.startsWith("siradakiler") || it.startsWith("siradakileri") || it.startsWith("kuyruk") } ||
+            (tok.any { it.startsWith("sira") } && tok.any { it.startsWith("listele") || it.startsWith("goster") || it == "neler" || it == "hangi" })
+        if (liste) return if (a.komutSira) "sira" else null
         if (!konu && !tekil) return null
         val islem = when {
             tok.any { it.startsWith("sonraki") || it.startsWith("atla") || it == "ileri" || (konu && it.startsWith("gec")) || (it == "gec" && tekil) } -> "sonraki"
@@ -110,7 +117,7 @@ object Komutlar {
             tok.any { it.startsWith("baslat") || it.startsWith("devam") || it.startsWith("oynat") || it == "cal" || (konu && it == "ac") } -> "baslat"
             else -> return null
         }
-        val acik = when (islem) { "sonraki" -> a.komutSonraki; "onceki" -> a.komutOnceki; "durdur" -> a.komutDurdur; else -> a.komutBaslat }
+        val acik = when (islem) { "sira" -> a.komutSira; "sonraki" -> a.komutSonraki; "onceki" -> a.komutOnceki; "durdur" -> a.komutDurdur; else -> a.komutBaslat }
         return if (acik) islem else null
     }
 
@@ -146,29 +153,98 @@ object Komutlar {
         return baslik(m)
     }
 
-    /** Çalan şarkının kartı: ad, sanatçı ve (varsa) kapak resmi; kapak küçültülüp yerelde saklanır. */
-    private fun sarkiOku(c: Context, m: MediaController, durum: String): Sarki? {
-        val md = m.metadata ?: return null
+    private fun kapakDosyasi(c: Context, t: String, s: String) =
+        java.io.File(java.io.File(c.filesDir, "kapaklar").also { it.mkdirs() }, "${(t + "|" + s).hashCode().toUInt().toString(16)}.jpg")
+
+    /** Kapak resmini bitmap ya da adresten alır, küçültüp yerelde saklar; yoksa boş döner. */
+    private suspend fun kapakKaydet(c: Context, t: String, s: String, bitmap: android.graphics.Bitmap?, adresler: List<String>): String =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val dosya = kapakDosyasi(c, t, s)
+                var b = bitmap
+                if (b == null) for (a in adresler.filter { it.isNotBlank() }) {
+                    b = runCatching {
+                        val u = Uri.parse(a)
+                        if (u.scheme == "http" || u.scheme == "https") {
+                            val ist = okhttp3.OkHttpClient.Builder().callTimeout(4, java.util.concurrent.TimeUnit.SECONDS).build()
+                            ist.newCall(okhttp3.Request.Builder().url(a).build()).execute().use { r ->
+                                r.body?.bytes()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                            }
+                        } else c.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    }.getOrNull()
+                    if (b != null) break
+                }
+                if (b == null) return@runCatching ""
+                val oran = 240f / maxOf(b.width, b.height)
+                val k = if (oran < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * oran).toInt().coerceAtLeast(1), (b.height * oran).toInt().coerceAtLeast(1), true) else b
+                dosya.outputStream().use { k.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                // önbellek şişmesin: en eski kapakları sil
+                dosya.parentFile?.listFiles()?.sortedBy { it.lastModified() }?.dropLast(120)?.forEach { it.delete() }
+                dosya.absolutePath
+            }.getOrDefault("")
+        }
+
+    /** Çalan şarkının kartı: ad, sanatçı ve kapak. Kapak sonradan gelebildiği için birkaç kez denenir; daha önce kaydedilmişse hemen kullanılır. */
+    private suspend fun sarkiOku(c: Context, m: MediaController, durum: String): Sarki? {
+        var md = m.metadata ?: return null
         val t = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         if (t.isBlank()) return null
         val s = md.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty().ifBlank { md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty() }
-        val kapak = runCatching {
+        var kapak = kapakDosyasi(c, t, s).let { if (it.exists() && it.length() > 0) it.absolutePath else "" }
+        var deneme = 0
+        while (kapak.isEmpty() && deneme < 6) {
             val b = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-            if (b == null) "" else {
-                val klasor = java.io.File(c.filesDir, "kapaklar").also { it.mkdirs() }
-                val dosya = java.io.File(klasor, "${(t + "|" + s).hashCode().toUInt().toString(16)}.jpg")
-                if (!dosya.exists()) {
-                    val oran = 240f / maxOf(b.width, b.height)
-                    val k = if (oran < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * oran).toInt().coerceAtLeast(1), (b.height * oran).toInt().coerceAtLeast(1), true) else b
-                    dosya.outputStream().use { k.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
-                    // önbellek şişmesin: en eski kapakları sil
-                    klasor.listFiles()?.sortedBy { it.lastModified() }?.dropLast(80)?.forEach { it.delete() }
-                }
-                dosya.absolutePath
-            }
-        }.getOrDefault("")
+            val adresler = listOf(
+                md.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI).orEmpty(), md.getString(MediaMetadata.METADATA_KEY_ART_URI).orEmpty(),
+                md.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI).orEmpty()
+            )
+            kapak = kapakKaydet(c, t, s, b, adresler)
+            if (kapak.isNotEmpty()) break
+            deneme++
+            delay(300)
+            m.metadata?.let { yeni -> if (yeni.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty() == t) md = yeni }
+        }
         return Sarki(t, s, kapak, durum)
+    }
+
+    private suspend fun siraListele(c: Context, m: MediaController?, ham: String): KomutSonucu {
+        val ad = "tel_muzik_sira"
+        if (m == null) return KomutSonucu(
+            "Çalan bir müzik bulamadım. Şarkı sırasını görebilmem için müzik çalıyor olmalı ve medya erişimi verilmiş olmalı.", ad, ham, "Çalan müzik yok"
+        )
+        val kuyruk = m.queue
+        if (kuyruk.isNullOrEmpty()) return KomutSonucu(
+            "Bu müzik uygulaması çalma sırasını paylaşmıyor, bu yüzden sıradaki şarkıları listeleyemiyorum.", ad, ham, "Sıra paylaşılmıyor",
+            modele = "Müzik uygulaması çalma sırasını paylaşmıyor; kullanıcıya bunu söyle."
+        )
+        val aktif = m.playbackState?.activeQueueItemId ?: -1L
+        val idx = kuyruk.indexOfFirst { it.queueId == aktif }
+        val sonrakiler = (if (idx >= 0) kuyruk.drop(idx + 1) else kuyruk).take(8)
+        if (sonrakiler.isEmpty()) return KomutSonucu("Sırada başka şarkı yok.", ad, ham, "Sıra boş")
+        val liste = sonrakiler.map { q ->
+            val d = q.description
+            val t = d.title?.toString().orEmpty()
+            val s = d.subtitle?.toString().orEmpty()
+            SiraSarki(q.queueId, t, s, kapakKaydet(c, t, s, d.iconBitmap, listOf(d.iconUri?.toString().orEmpty())))
+        }
+        val adlar = liste.joinToString(", ") { it.baslik }
+        return KomutSonucu(
+            "Sırada ${liste.size} şarkı var. Çalmak istediğine dokun.", ad, ham, adlar, sira = liste,
+            modele = "Sıradaki şarkılar kartlarla gösterildi: $adlar. Listeyi tekrar yazma; kullanıcı karttaki düğmeyle seçebilir."
+        )
+    }
+
+    /** Sıradaki bir şarkıya doğrudan atlar. */
+    suspend fun siraCal(c: Context, id: Long, ham: String): KomutSonucu {
+        val liste = oturumlar(c)
+        val m = liste.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: liste.firstOrNull()
+            ?: return KomutSonucu("Çalan müzik bulunamadı.", "tel_muzik_sira", ham, "Çalan müzik yok")
+        val once = baslik(m)
+        m.transportControls.skipToQueueItem(id)
+        val s = baslikDegisti(m, once)
+        val yazi = if (s.isBlank()) "Seçtiğin şarkıya geçildi." else "Şuna geçildi: $s"
+        return KomutSonucu(yazi, "tel_muzik_sira", ham, yazi, sarki = sarkiOku(c, m, "Çalıyor"))
     }
 
     /** Müziği denetler; medya erişimi varsa şarkı adını da söyler. */
@@ -176,6 +252,7 @@ object Komutlar {
         val ad = "tel_muzik_$islem"
         val liste = oturumlar(c)
         val m = liste.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: liste.firstOrNull()
+        if (islem == "sira") return siraListele(c, m, ham)
         if (m == null) {
             val tus = when (islem) {
                 "sonraki" -> KeyEvent.KEYCODE_MEDIA_NEXT
@@ -331,10 +408,15 @@ object Komutlar {
         return en
     }
 
+    private val unvanlar = listOf("abi", "abla", "amca", "dayi", "teyze", "hala", "kardes", "usta", "hoca", "bey", "hanim", "efendi")
+    private fun unvanMi(q: String) = unvanlar.any { q.startsWith(it) }
+
     private fun skorla(sorgu: List<String>, r: RKisi): Skor? {
         val kalan = r.tok.toMutableList()
         var toplam = 0.0
         var kesin = true
+        var eslesen = 0
+        var kacan = 0
         for (q in sorgu) {
             var enIyi: String? = null
             var puan = 0.0
@@ -344,13 +426,20 @@ object Komutlar {
                 val p = if (kk) 1.0 else if (q.length >= 3 && t.startsWith(q)) 0.86 else benzerlik(q, t)
                 if (p > puan) { puan = p; enIyi = t; k = kk }
             }
-            if (enIyi == null || puan < 0.72) return null
+            if (enIyi == null || puan < 0.72) {
+                // "Ali abimi ara": unvan sözcüğü rehberde yoksa yok sayılır; çok sözcüklü aramada tutmayan sözcük puanı düşürür ama elemez
+                if (sorgu.size > 1 && unvanMi(q)) continue
+                if (sorgu.size > 1) { kacan++; kesin = false; continue }
+                return null
+            }
             kalan.remove(enIyi)
             toplam += puan
+            eslesen++
             if (!k) kesin = false
         }
-        val tam = kalan.isEmpty()
-        return Skor(r, toplam / sorgu.size - (if (tam) 0.0 else 0.08), kesin, tam)
+        if (eslesen == 0) return null
+        val tam = kalan.isEmpty() && kacan == 0
+        return Skor(r, toplam / eslesen - (if (kalan.isEmpty()) 0.0 else 0.08) - 0.15 * kacan, kesin, tam)
     }
 
     fun kisiAra(c: Context, ad: List<String>, ham: String, otomatik: Boolean): KomutSonucu {
@@ -441,13 +530,13 @@ object Komutlar {
         )
         val muzikler = listOfNotNull(
             if (a.komutBaslat) "baslat" else null, if (a.komutDurdur) "durdur" else null,
-            if (a.komutSonraki) "sonraki" else null, if (a.komutOnceki) "onceki" else null
+            if (a.komutSonraki) "sonraki" else null, if (a.komutOnceki) "onceki" else null, if (a.komutSira) "sira" else null
         )
         if (muzikler.isNotEmpty()) liste.add(
             GeminiArac(
                 "telefon_muzik",
-                "Telefonda çalan müziği denetler: başlat/devam ettir, durdur, sonraki şarkı, önceki şarkı. Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; hangi şarkıya geçildiği sonuçta yazar.",
-                JSONObject().put("type", "object").put("properties", JSONObject().put("islem", JSONObject().put("type", "string").put("enum", org.json.JSONArray(muzikler)).put("description", "baslat, durdur, sonraki veya onceki")))
+                "Telefonda çalan müziği denetler: başlat/devam ettir, durdur, sonraki şarkı, önceki şarkı, sira (sıradaki şarkıları kartlarla listeler). Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; hangi şarkıya geçildiği sonuçta yazar. Kullanıcı 'bundan sonraki 3. şarkıya git' derse 'sonraki'yi o kadar kez çağır.",
+                JSONObject().put("type", "object").put("properties", JSONObject().put("islem", JSONObject().put("type", "string").put("enum", org.json.JSONArray(muzikler)).put("description", "baslat, durdur, sonraki, onceki veya sira")))
                     .put("required", org.json.JSONArray().put("islem"))
             )
         )

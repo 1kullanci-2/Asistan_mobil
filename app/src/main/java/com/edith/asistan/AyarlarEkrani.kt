@@ -39,6 +39,7 @@ fun AyarlarEkrani(kapat: () -> Unit) {
         "mik" -> SayfaMikrofon { sayfa = "ana" }
         "bag" -> SayfaBaglanti { sayfa = "ana" }
         "panel" -> SayfaPanel { sayfa = "ana" }
+        "hitap" -> SayfaHitap { sayfa = "ana" }
         else -> AnaAyarlar(kapat) { sayfa = it }
     }
 }
@@ -60,9 +61,10 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
                 Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
                 Triple("panel", "Özellikler ve izinler", "Telefon komutları, sürekli dinleme, izinler")
             ),
+            listOf(Triple("hitap", "Hitap", "Asistanın sana nasıl seslendiği")),
             listOf(Triple("guncelleme", "Hakkında", "Sürüm, güncelleme ve değişiklikler"))
         )
-        val hedef = mapOf("ai" to "ai", "ses" to "ses", "uyan" to "uyan", "mik" to "mik", "baglanti" to "bag", "panel" to "panel", "guncelleme" to "guncelleme")
+        val hedef = mapOf("ai" to "ai", "ses" to "ses", "uyan" to "uyan", "mik" to "mik", "baglanti" to "bag", "panel" to "panel", "hitap" to "hitap", "guncelleme" to "guncelleme")
         for (satir in satirlar) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Max),

@@ -19,16 +19,6 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
         val u = size.minDimension / 24f
         val kalem = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (tur) {
-            "ai" -> { // dört köşeli yıldız
-                val p = Path()
-                p.moveTo(12f * u, 3f * u)
-                p.quadraticBezierTo(13f * u, 11f * u, 21f * u, 12f * u)
-                p.quadraticBezierTo(13f * u, 13f * u, 12f * u, 21f * u)
-                p.quadraticBezierTo(11f * u, 13f * u, 3f * u, 12f * u)
-                p.quadraticBezierTo(11f * u, 11f * u, 12f * u, 3f * u)
-                p.close()
-                drawPath(p, renk)
-            }
             "ses" -> { // ses çubukları
                 val yuk = listOf(6f, 12f, 17f, 10f, 5f)
                 yuk.forEachIndexed { i, h ->
@@ -85,13 +75,34 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 p.lineTo(5f * u, 16f * u); p.lineTo(8f * u, 16f * u)
                 drawPath(p, renk, style = kalem)
             }
-            "model" -> { // ayar çubukları: model seçici
+            "model", "ai" -> { // ayar çubukları: model / yapay zeka
                 drawLine(renk, Offset(4f * u, 8f * u), Offset(20f * u, 8f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(4f * u, 16f * u), Offset(20f * u, 16f * u), 1.9f * u, StrokeCap.Round)
                 drawCircle(Color(0xFFC194A3), 2.6f * u, Offset(9f * u, 8f * u))
                 drawCircle(renk, 2.6f * u, Offset(9f * u, 8f * u), style = kalem)
                 drawCircle(Color(0xFFC194A3), 2.6f * u, Offset(15f * u, 16f * u))
                 drawCircle(renk, 2.6f * u, Offset(15f * u, 16f * u), style = kalem)
+            }
+            "kullanici" -> { // kişi
+                drawCircle(renk, 3.6f * u, Offset(12f * u, 8f * u), style = kalem)
+                val p = Path()
+                p.moveTo(5f * u, 20f * u)
+                p.cubicTo(5f * u, 15f * u, 8f * u, 13.5f * u, 12f * u, 13.5f * u)
+                p.cubicTo(16f * u, 13.5f * u, 19f * u, 15f * u, 19f * u, 20f * u)
+                drawPath(p, renk, style = kalem)
+            }
+            "nota" -> { // müzik notası (kapak yokken)
+                drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(15.5f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(9f * u, 7.2f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(9f * u, 7.2f * u), Offset(9f * u, 17.5f * u), 1.9f * u, StrokeCap.Round)
+                drawCircle(renk, 2.7f * u, Offset(6.7f * u, 17.8f * u))
+                drawCircle(renk, 2.7f * u, Offset(13.2f * u, 16.8f * u))
+            }
+            "oynat" -> { // yuvarlak köşeli üçgen
+                val p = Path()
+                p.moveTo(8f * u, 5.5f * u); p.lineTo(18.5f * u, 12f * u); p.lineTo(8f * u, 18.5f * u); p.close()
+                drawPath(p, renk)
+                drawPath(p, renk, style = kalem)
             }
             "telefon" -> { // ahize
                 val p = Path()

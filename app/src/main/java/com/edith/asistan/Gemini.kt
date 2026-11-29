@@ -25,7 +25,8 @@ data class Mesaj(
     val not: Boolean = false,
     val detayId: String = "",
     val kisiler: List<Kisi> = emptyList(),
-    val sarki: Sarki? = null
+    val sarki: Sarki? = null,
+    val sira: List<SiraSarki> = emptyList()
 )
 
 /** Web aramasının sonucu: modele giden özet metin ve kullanıcıya gösterilecek kaynaklar. */
@@ -121,7 +122,7 @@ class AkisSuzgeci(private val ilet: (String) -> Unit, private val baslik: (Strin
 }
 
 object Gemini {
-    fun sistem(ozet: String, baslikIste: Boolean, yonlendir: Boolean): String {
+    fun sistem(ozet: String, baslikIste: Boolean, yonlendir: Boolean, hitap: String = ""): String {
         val an = SimpleDateFormat("d MMMM yyyy EEEE HH:mm", Locale("tr", "TR")).format(Date())
         val s = StringBuilder(
             "Adın E.D.I.T.H. Kullanıcının telefonundaki sesli asistansın; yalnızca adın bu. " +
@@ -132,6 +133,12 @@ object Gemini {
                 "Kullanıcıdan bir cevap, onay ya da seçim bekliyorsan (ör. 'bunu yapayım mı?') cevabının EN SONUNA " +
                 "tek başına [SORU] yaz; beklemiyorsan yazma. Şu an: $an (Türkiye saati)."
         )
+        if (hitap.isNotBlank()) {
+            s.append(
+                " HİTAP: Kullanıcıya \"$hitap\" diye hitap et. Bunu her cümlede tekrarlama; doğal yerlerde (selam, onay, " +
+                    "cevabın başı ya da sonu) ara sıra kullan, kulağa yapay gelmesin."
+            )
+        }
         if (yonlendir) {
             s.append(
                 " YÖNLENDİRME: Sohbet, kısa soru-cevap, saat/tarih ve araç çağırma gibi basit işleri kendin yap. " +
@@ -240,7 +247,7 @@ object Gemini {
                 .put("contents", icerik)
                 .put(
                     "systemInstruction",
-                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sistem(ozet, baslikIstendi, yonlendirici))))
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sistem(ozet, baslikIstendi, yonlendirici, ayar.hitap))))
                 )
             if (araclarJson != null) govde.put("tools", araclarJson)
 

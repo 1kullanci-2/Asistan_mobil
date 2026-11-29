@@ -68,7 +68,7 @@ private val IPUCLARI = listOf(
  * Yeni bir adım eklerken TUMU listesine doğru sıraya ekle; ESKILER'e EKLEME.
  */
 object KurulumAdimlari {
-    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "bildirim", "asistan", "pil", "anahtar", "model")
+    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "hitap", "bildirim", "asistan", "pil", "anahtar", "model")
     /** Rehber adımından önce var olan adımlar: eski kurulumu bitirmiş kullanıcılar bunları görmüş sayılır. */
     val ESKILER = setOf("hos", "tanitim", "mik", "bildirim", "asistan", "pil", "anahtar", "model")
 
@@ -174,6 +174,14 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                                 }
                             }
                             Aciklama("İstemezsen sorun değil: müzik komutları yine çalışır, yalnızca şarkı adı söylenmez. Sonradan Ayarlar → Özellikler ve izinler bölümünden verebilirsin.")
+                        }
+                        "hitap" -> {
+                            Simge("kullanici", Krem, Modifier.size(56.dp))
+                            Text("Sana nasıl hitap edeyim?", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                            Aciklama("Sana seslenirken kullanacağım ismi ya da unvanı yaz: “Efendim”, “Patron”, adın… Her cümlede değil, doğal yerlerde kullanırım. Boş bırakırsan özel bir hitap kullanmam.")
+                            var hitap by remember { mutableStateOf(Motor.ayarlar.hitap) }
+                            Alan(hitap, { hitap = it; Motor.ayarlar.hitap = it }, "Örn. Efendim")
+                            Aciklama("Sonradan Ayarlar → Hitap bölümünden değiştirebilirsin.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))

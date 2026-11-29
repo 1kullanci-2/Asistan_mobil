@@ -463,6 +463,7 @@ fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Uni
         AsistanMetni(m.metin)
         if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler)
         m.sarki?.let { SarkiKarti(it) }
+        if (m.sira.isNotEmpty()) SiraKartlari(m.sira)
     }
 }
 
@@ -478,8 +479,10 @@ fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "")
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(etiket.ifBlank { "İşlemler" }, color = SolukKrem, fontSize = 13.sp)
-        Spacer(Modifier.width(4.dp))
-        Simge("ok_asagi", SolukKrem, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.size(20.dp).clip(CircleShape).background(SolukKrem.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Simge("ok_asagi", SolukKrem, Modifier.size(12.dp))
+        }
     }
 }
 
@@ -494,6 +497,7 @@ fun islemAdi(s: String): String = when (s) {
     "tel_muzik_baslat" -> "Müzik başlatıldı"
     "tel_muzik_durdur" -> "Müzik durduruldu"
     "tel_muzik_sonraki" -> "Sonraki şarkıya geçildi"
+    "tel_muzik_sira" -> "Sıradaki şarkılar listelendi"
     "tel_muzik_onceki" -> "Önceki şarkıya dönüldü"
     else -> islemAdiGenel(s)
 }
@@ -546,7 +550,7 @@ fun SarkiKarti(s: Sarki) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
             val b = kapak
             if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Text("♪", color = Vurgu, fontSize = 24.sp)
+            else Simge("nota", Vurgu, Modifier.size(30.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (s.durum.isNotBlank()) Text(s.durum, color = Vurgu, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -554,6 +558,34 @@ fun SarkiKarti(s: Sarki) {
             if (s.sanatci.isNotBlank()) Text(s.sanatci, color = SolukKoyu, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
+    }
+}
+
+/** Müzik uygulamasının çalma sırası: kapak, ad, sanatçı ve "çal" düğmesi. */
+@Composable
+fun SiraKartlari(liste: List<SiraSarki>) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        liste.forEach { s ->
+            val kapak by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, s.kapak) {
+                value = if (s.kapak.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { android.graphics.BitmapFactory.decodeFile(s.kapak) }.getOrNull()
+                }
+            }
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
+                        val b = kapak
+                        if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        else Simge("nota", Vurgu, Modifier.size(24.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(s.baslik, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if (s.sanatci.isNotBlank()) Text(s.sanatci, color = SolukKoyu, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    Yuvarlak(Modifier.size(42.dp), Vurgu, { Motor.siraCal(s) }) { Simge("oynat", KremAcik, Modifier.size(20.dp)) }
+                }
+            }
+        }
     }
 }
 
@@ -633,7 +665,12 @@ fun IslemPaneli() {
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(Vurgu))
                                 Spacer(Modifier.width(12.dp))
                                 Text(islemAdi(ad), Modifier.weight(1f), color = MetinKoyu, fontSize = 15.sp)
-                                if (buDetay.isNotEmpty()) Text(if (acik) "⌃" else "⌄", color = SolukKoyu, fontSize = 16.sp)
+                                if (buDetay.isNotEmpty()) {
+                                    val donus by androidx.compose.animation.core.animateFloatAsState(if (acik) 180f else 0f, label = "ok")
+                                    Box(Modifier.size(24.dp).clip(CircleShape).background(KremKoyu), contentAlignment = Alignment.Center) {
+                                        Simge("ok_asagi", SolukKoyu, Modifier.size(14.dp).graphicsLayer { rotationZ = donus })
+                                    }
+                                }
                             }
                             if (acik) buDetay.forEach { d -> IslemDetayi(d) }
                         }

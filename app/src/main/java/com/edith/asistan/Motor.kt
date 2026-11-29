@@ -635,7 +635,7 @@ object Motor : DinleyiciGeri {
         val detayId = UUID.randomUUID().toString().take(10)
         IslemDetay.ekle(detayId, Detay(ks.islemAd, ks.girdi, ks.sonuc))
         bekleyenKisiler = ks.kisiler
-        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler, sarki = ks.sarki))
+        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler, sarki = ks.sarki, sira = ks.sira))
         detayiKaydet(kayit, detayId, true)
         if (aktif === kayit) { akanMetin = ""; adim = ""; fazAyarla(Faz.BOS) }
         if (sesli && mikAcik && ks.kisiler.isNotEmpty()) dinleyici?.takipIste()
@@ -648,6 +648,12 @@ object Motor : DinleyiciGeri {
             KomutSonucu("Arama başlatılamadı.", "tel_ara", "(kart)", it.message ?: "Hata")
         }
         telefonKomutu(kayit, KomutSonucu(ks.cevap, ks.islemAd, ks.girdi, ks.sonuc), false)
+    }
+
+    /** Sıra kartındaki "çal" düğmesi: o şarkıya atlar ve yeni şarkı kartını gösterir. */
+    fun siraCal(s: SiraSarki) {
+        val kayit = aktif ?: return
+        telefonKomutu(kayit, KomutSonucu("", "tel_muzik_sira", "(kart)", "", sonradan = { Komutlar.siraCal(ctx, s.id, "(kart)") }), false)
     }
 
     private fun notlariSil(k: SohbetKaydi, metin: String) {
@@ -921,6 +927,7 @@ object Motor : DinleyiciGeri {
             val kullanilan = linkedSetOf<String>()
             val detayId = UUID.randomUUID().toString().take(10)
             var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
+            var siraKartlari: List<SiraSarki> = emptyList()
             var sarkiKarti: Sarki? = null           // müzik komutunun gösterdiği şarkı kartı
             if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = ""; canliDetayId = detayId }
             val konus = sesli || !ayarlar.sadeceSesliKomutta
@@ -1038,6 +1045,7 @@ object Motor : DinleyiciGeri {
                                         IslemDetay.ekle(detayId, Detay(ks.islemAd, args.toString(), ks.sonuc))
                                         if (ks.kisiler.isNotEmpty()) kartlar = ks.kisiler
                                         if (ks.sarki != null) sarkiKarti = ks.sarki
+                                        if (ks.sira.isNotEmpty()) siraKartlari = ks.sira
                                         return@cagir ks.modele.ifBlank { ks.cevap }
                                     } finally {
                                         adimYaz(""); islemBitti()
@@ -1078,7 +1086,7 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti))
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari))
                         if (kartlar.isNotEmpty()) bekleyenKisiler = kartlar
                         detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
@@ -1099,7 +1107,7 @@ object Motor : DinleyiciGeri {
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
                         if (yarim.isNotEmpty()) {
-                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti))
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari))
                             detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         }
                     }

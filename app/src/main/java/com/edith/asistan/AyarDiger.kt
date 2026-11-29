@@ -285,6 +285,7 @@ fun SayfaPanel(geri: () -> Unit) {
     var kSonraki by remember { mutableStateOf(a.komutSonraki) }
     var kOnceki by remember { mutableStateOf(a.komutOnceki) }
     var kYZ by remember { mutableStateOf(a.komutYZ) }
+    var kSira by remember { mutableStateOf(a.komutSira) }
     val izinIste = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
     ) { Motor.izinYenile() }
@@ -303,6 +304,7 @@ fun SayfaPanel(geri: () -> Unit) {
                 Anahtarli("Müziği durdur", null, kDurdur) { kDurdur = it; a.komutDurdur = it }
                 Anahtarli("Sonraki şarkı", null, kSonraki) { kSonraki = it; a.komutSonraki = it }
                 Anahtarli("Önceki şarkı", null, kOnceki) { kOnceki = it; a.komutOnceki = it }
+                Anahtarli("Sıradaki şarkıları listele", null, kSira) { kSira = it; a.komutSira = it }
                 Anahtarli(
                     "Kesin eşleşmede otomatik ara",
                     "Rehberde söylenen isimle tek bir kişi ve tek numara kesin eşleşirse arama hemen başlar. Kapalıysa ya da eşleşme belirsizse kartlar gösterilir, sen seçersin.",
@@ -320,6 +322,7 @@ fun SayfaPanel(geri: () -> Unit) {
                 a.komutFener = true; kFener = true; a.komutAra = true; kAra = true
                 a.komutBaslat = true; kBaslat = true; a.komutDurdur = true; kDurdur = true
                 a.komutSonraki = true; kSonraki = true; a.komutOnceki = true; kOnceki = true
+                a.komutSira = true; kSira = true
                 a.komutYZ = true; kYZ = true
             }
         }
@@ -401,6 +404,27 @@ fun SayfaPanel(geri: () -> Unit) {
         }
         Bolum("Kurulum sihirbazı", "İlk açılıştaki adım adım kurulumu yeniden başlatır; izinleri ve anahtarı gözden geçirebilirsin.") {
             Dugme("Sihirbazı başlat", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { Motor.ayarAcik = false; Motor.kurulumSadeceYeni = false; Motor.kurulumGoster = true }
+        }
+    }
+}
+
+
+/** Asistanın kullanıcıya nasıl hitap edeceği. */
+@Composable
+fun SayfaHitap(geri: () -> Unit) {
+    val a = Motor.ayarlar
+    var hitap by remember { mutableStateOf(a.hitap) }
+    SayfaCerceve("Hitap", geri) {
+        Bolum(
+            "Sana nasıl seslenilsin?",
+            "Yazdığın isim ya da unvan yapay zekâya bildirilir; cevaplarda her cümlede değil, doğal yerlerde kullanılır. Boş bırakırsan özel bir hitap kullanılmaz."
+        ) {
+            Alan(hitap, { hitap = it; a.hitap = it }, "Örn. Efendim")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Efendim", "Patron", "Hocam").forEach { o ->
+                    Dugme(o, DugmeTuru.IKINCIL, Modifier.weight(1f)) { hitap = o; a.hitap = o }
+                }
+            }
         }
     }
 }
