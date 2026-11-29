@@ -62,18 +62,7 @@ jobs:
           [ -z "$DEGISIM" ] && DEGISIM="- Genel iyileştirmeler"
           # surum_notlari/<sürüm>.md varsa o sürümün maddeleri commit mesajları yerine bu dosyadan alınır
           [ -f "surum_notlari/$SURUM.md" ] && DEGISIM=$(cat "surum_notlari/$SURUM.md")
-          GECMIS=$(printf '%s\n' "$ESKI" | awk '/^## /{p=1} p' | awk '/^## /{n++} n<=11' | python3 -c "
-          import sys, os
-          out = []; skip = False
-          for sat in sys.stdin.read().split('\n'):
-              if sat.startswith('## '):
-                  d = 'surum_notlari/' + sat[3:].strip() + '.md'
-                  if os.path.exists(d):
-                      out.append(sat); out.extend(open(d).read().strip().split('\n')); out.append(''); skip = True; continue
-                  skip = False
-              if not skip: out.append(sat)
-          print('\n'.join(out).rstrip())
-          ")
+          GECMIS=$(printf '%s\n' "$ESKI" | python3 .github/gecmis.py "$SURUM")
           {
             echo "Sürüm: $SURUM"
             echo "Commit: $GITHUB_SHA"
