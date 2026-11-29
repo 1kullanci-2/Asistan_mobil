@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -232,7 +233,7 @@ fun EkGoruntuleyici() {
             Box(
                 // Yalnızca iki parmakla yakınlaştırma yakalanır; tek parmak kaydırması sayfa geçişine kalır
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.awaitEachGesture {
+                    awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         do {
                             val olay = awaitPointerEvent()
