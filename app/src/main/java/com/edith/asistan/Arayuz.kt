@@ -240,14 +240,12 @@ fun YanPanel() {
                 Text("E.D.I.T.H.", Modifier.weight(1f), color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 22.sp)
                 CamDugme("ayar") { Motor.menuAcik = false; Motor.ayarAcik = true }
             }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Krem)
-                    .clickable { Motor.yeniSohbet() }.padding(horizontal = 16.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Simge("yeni", MetinKoyu, Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Text("Yeni sohbet", color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            androidx.compose.material3.Surface(onClick = { Motor.yeniSohbet() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Krem, contentColor = MetinKoyu) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Simge("yeni", MetinKoyu, Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Yeni sohbet", color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             Text("SOHBETLER", Modifier.padding(start = 8.dp, top = 4.dp), color = SolukKrem, fontSize = 11.sp, letterSpacing = 1.2.sp)
             if (Motor.sohbetler.isEmpty()) {
@@ -270,10 +268,7 @@ fun YanPanel() {
                                 sb.baslik, Modifier.weight(1f).padding(vertical = 12.dp), color = MetinKrem, fontSize = 15.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
-                            Box(
-                                Modifier.size(40.dp).clip(CircleShape).clickable { menuId = sb.id },
-                                contentAlignment = Alignment.Center
-                            ) { Simge("daha", SolukKrem, Modifier.size(20.dp)) }
+                            Yuvarlak(Modifier.size(40.dp), Color.Transparent, { menuId = sb.id }) { Simge("daha", SolukKrem, Modifier.size(20.dp)) }
                         }
                         androidx.compose.material3.DropdownMenu(
                             expanded = menuId == sb.id,
@@ -323,10 +318,11 @@ fun YanPanel() {
                 )
             },
             confirmButton = {
-                Text("Kaydet", Modifier.clickable { Motor.sohbetAdDegistir(sb.id, yeniAd); adDegisecek = null }.padding(12.dp),
-                    color = Vurgu, fontWeight = FontWeight.SemiBold)
+                androidx.compose.material3.TextButton(onClick = { Motor.sohbetAdDegistir(sb.id, yeniAd); adDegisecek = null }) {
+                    Text("Kaydet", color = Vurgu, fontWeight = FontWeight.SemiBold)
+                }
             },
-            dismissButton = { Text("Vazgeç", Modifier.clickable { adDegisecek = null }.padding(12.dp), color = SolukKoyu) }
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { adDegisecek = null }) { Text("Vazgeç", color = SolukKoyu) } }
         )
     }
     silinecek?.let { sb ->
@@ -433,10 +429,7 @@ fun AsistanMetni(metin: String) {
 /** Mesajın üstündeki ses düğmesi: o an okunan cevapta duraklat, diğerlerinde hoparlör (dokununca o mesaj yeniden okunur). */
 @Composable
 fun SesDugmesi(okuyor: Boolean, tikla: () -> Unit) {
-    Box(
-        Modifier.size(36.dp).clip(CircleShape).background(if (okuyor) Vurgu else Color.Transparent).clickable(onClick = tikla),
-        contentAlignment = Alignment.Center
-    ) {
+    Yuvarlak(Modifier.size(36.dp), if (okuyor) Vurgu else Color.Transparent, tikla) {
         androidx.compose.animation.AnimatedContent(
             targetState = okuyor,
             transitionSpec = { (fadeIn(tween(140)) + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut(tween(100)) + scaleOut(targetScale = 0.6f)) },
@@ -545,8 +538,9 @@ fun SarkiKarti(s: Sarki) {
         }
     }
     val sekil = RoundedCornerShape(16.dp)
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
     Row(
-        Modifier.fillMaxWidth().clip(sekil).background(Color.White).border(1.dp, KremKoyu, sekil).padding(10.dp),
+        Modifier.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
@@ -559,6 +553,7 @@ fun SarkiKarti(s: Sarki) {
             Text(s.baslik, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (s.sanatci.isNotBlank()) Text(s.sanatci, color = SolukKoyu, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
+    }
     }
 }
 
@@ -574,8 +569,9 @@ fun KisiKartlari(kisiler: List<Kisi>) {
                 }
             }
             val sekil = RoundedCornerShape(16.dp)
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
             Row(
-                Modifier.fillMaxWidth().clip(sekil).background(Color.White).border(1.dp, KremKoyu, sekil).padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("${i + 1}", color = SolukKoyu, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(14.dp))
@@ -589,10 +585,8 @@ fun KisiKartlari(kisiler: List<Kisi>) {
                     Text(k.ad, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara, color = SolukKoyu, fontSize = 12.sp)
                 }
-                Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(Vurgu).clickable { Motor.kisiAra(k) },
-                    contentAlignment = Alignment.Center
-                ) { Simge("telefon", KremAcik, Modifier.size(20.dp)) }
+                Yuvarlak(Modifier.size(42.dp), Vurgu, { Motor.kisiAra(k) }) { Simge("telefon", KremAcik, Modifier.size(20.dp)) }
+            }
             }
         }
     }
@@ -627,10 +621,12 @@ fun IslemPaneli() {
                         val k = RoundedCornerShape(16.dp)
                         val buDetay = detaylar.filter { it.ad == ad }
                         var acik by remember(liste) { mutableStateOf(false) }
+                        androidx.compose.material3.Surface(
+                            onClick = { acik = !acik }, enabled = buDetay.isNotEmpty(), modifier = Modifier.fillMaxWidth().animateContentSize(),
+                            shape = k, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)
+                        ) {
                         Column(
-                            Modifier.fillMaxWidth().clip(k).background(Color.White).border(1.dp, KremKoyu, k)
-                                .clickable(enabled = buDetay.isNotEmpty()) { acik = !acik }
-                                .animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -640,6 +636,7 @@ fun IslemPaneli() {
                                 if (buDetay.isNotEmpty()) Text(if (acik) "⌃" else "⌄", color = SolukKoyu, fontSize = 16.sp)
                             }
                             if (acik) buDetay.forEach { d -> IslemDetayi(d) }
+                        }
                         }
                     }
                 }
@@ -656,11 +653,7 @@ fun ModelDugmesi(dinliyor: Boolean, iptal: () -> Unit) {
         androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 300f), label = "model"
     )
     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(boy).clip(CircleShape).background(YuzeyAcik).border(1.dp, YuzeyKenar, CircleShape)
-                .clickable { if (dinliyor) iptal() else Motor.modelPaneli = true },
-            contentAlignment = Alignment.Center
-        ) {
+        Yuvarlak(Modifier.size(boy), YuzeyAcik, { if (dinliyor) iptal() else Motor.modelPaneli = true }, YuzeyKenar) {
             AnimatedContent(
                 targetState = dinliyor,
                 transitionSpec = { (fadeIn(tween(160)) + scaleIn(initialScale = 0.5f)) togetherWith (fadeOut(tween(100)) + scaleOut(targetScale = 0.5f)) },
@@ -720,12 +713,9 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
         val solGen by androidx.compose.animation.core.animateDpAsState(if (tek) 0.dp else 42.dp, yay, label = "sol")
         val aralik by androidx.compose.animation.core.animateDpAsState(if (tek) 0.dp else 8.dp, yay, label = "aralik")
         if (solGen > 1.dp) {
-            Box(
-                Modifier.width(solGen.coerceAtLeast(0.dp)).height(42.dp).clip(CircleShape)
-                    .background(if (dikte) Vurgu else YuzeyAcik)
-                    .border(1.dp, YuzeyKenar, CircleShape)
-                    .clickable { if (dikte) sesiDurdur() else ipucuylaYap("dikte") { onEk = metin; onMik(true) } },
-                contentAlignment = Alignment.Center
+            Yuvarlak(
+                Modifier.width(solGen.coerceAtLeast(0.dp)).height(42.dp), if (dikte) Vurgu else YuzeyAcik,
+                { if (dikte) sesiDurdur() else ipucuylaYap("dikte") { onEk = metin; onMik(true) } }, YuzeyKenar
             ) {
                 if (solGen > 28.dp) AnimatedContent(
                     targetState = dikte,
@@ -740,8 +730,7 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
             dikte || yaziVar -> 1              // gönder
             else -> 0                          // canlı konuşma
         }
-        Box(
-            Modifier.size(42.dp).clip(CircleShape).background(if (sag == 1 && dikte) Yesil else Vurgu).clickable {
+        Yuvarlak(Modifier.size(42.dp), if (sag == 1 && dikte) Yesil else Vurgu, {
                 when {
                     bekliyor -> Motor.durdur()
                     canliDinleme -> {
@@ -758,9 +747,7 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
                     yaziVar -> { Motor.gonder(metin, sesli = false); metin = "" }
                     else -> ipucuylaYap("canli") { onMik(false) }
                 }
-            },
-            contentAlignment = Alignment.Center
-        ) {
+            }) {
             AnimatedContent(
                 targetState = sag,
                 transitionSpec = { (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.6f)) },

@@ -1,5 +1,9 @@
 package com.edith.asistan
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -33,6 +37,28 @@ fun EdithTema(icerik: @Composable () -> Unit) {
             primary = Vurgu, onPrimary = KremAcik, background = Visne, surface = Krem,
             onSurface = MetinKoyu, onBackground = MetinKrem, surfaceVariant = KremKoyu, outline = KremKoyu
         ),
-        content = icerik
+        shapes = androidx.compose.material3.Shapes(
+            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(32.dp)
+        ),
+        content = {
+            // Dalga efekti gül kurusu vurgu renginde; Material düğmeleri 48dp'ye şişmesin (ince mesaj çubuğu bozulmasın)
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides androidx.compose.material3.ripple(color = Vurgu),
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified,
+                content = icerik
+            )
+        }
     )
+}
+
+/** Yuvarlak Material3 düğme (dalga efektli, anlamsal olarak düğme); içerik ortalanır. */
+@Composable
+fun Yuvarlak(
+    mod: Modifier, renk: Color, tikla: () -> Unit, kenar: Color? = null, icerik: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
+) {
+    androidx.compose.material3.Surface(
+        onClick = tikla, modifier = mod, shape = androidx.compose.foundation.shape.CircleShape, color = renk, contentColor = MetinKrem,
+        border = kenar?.let { androidx.compose.foundation.BorderStroke(1.dp, it) }
+    ) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center, content = icerik) }
 }
