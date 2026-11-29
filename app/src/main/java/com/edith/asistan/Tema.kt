@@ -7,24 +7,75 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
-// Palet: gül kurusu (orta ton, tek tema). İsimler eski paletten kaldı; ana zemin artık toz gül/mor-pembe tonu.
-val Visne = Color(0xFFA76C80)        // ana zemin
-val Yuzey = Color(0xFFB58394)         // kart / düğme yüzeyi (düz, saydam değil)
-val YuzeyAcik = Color(0xFFC194A3)
-val YuzeyKenar = Color(0xFFC79CAB)
-val VisneKoyu = Color(0xFF86506A)    // derin alanlar (yan panel vb.)
-val VisneAcik = Color(0xFFBC8396)    // zemin üstünde ikincil yüzey
-val Krem = Color(0xFFF7ECF0)         // kartlar
-val KremKoyu = Color(0xFFEBD9E0)     // kart içi ikincil alan, kenarlar
-val KremAcik = Color(0xFFFCF6F8)     // giriş alanları
-val MetinKoyu = Color(0xFF3B2230)    // açık yüzey üstü yazı
-val MetinKrem = Color(0xFFFFF8FA)    // zemin üstü yazı
-val SolukKoyu = Color(0xFF8E6A78)    // açık yüzey üstü soluk yazı
-val SolukKrem = Color(0xFFF3DCE5)    // zemin üstü soluk yazı
-val Vurgu = Color(0xFF8C4A63)        // açık yüzey üstü vurgu
-val VurguAcik = Color(0xFFCFDDC0)    // zemin üstü vurgu (fıstık yeşili)
+/** Bir renk teması: ana zemin, kart yüzeyleri, yazı ve vurgu renkleri. */
+class Palet(
+    val kod: String, val ad: String,
+    val visne: Color, val yuzey: Color, val yuzeyAcik: Color, val yuzeyKenar: Color, val visneKoyu: Color, val visneAcik: Color,
+    val krem: Color, val kremKoyu: Color, val kremAcik: Color,
+    val metinKoyu: Color, val metinKrem: Color, val solukKoyu: Color, val solukKrem: Color, val vurgu: Color, val vurguAcik: Color
+) {
+    companion object {
+        val GUL = Palet(
+            "gul", "Gül kurusu",
+            Color(0xFFA76C80), Color(0xFFB58394), Color(0xFFC194A3), Color(0xFFC79CAB), Color(0xFF86506A), Color(0xFFBC8396),
+            Color(0xFFF7ECF0), Color(0xFFEBD9E0), Color(0xFFFCF6F8), Color(0xFF3B2230), Color(0xFFFFF8FA), Color(0xFF8E6A78), Color(0xFFF3DCE5),
+            Color(0xFF8C4A63), Color(0xFFCFDDC0)
+        )
+        val OKYANUS = Palet(
+            "okyanus", "Okyanus",
+            Color(0xFF4F7FA3), Color(0xFF6591B3), Color(0xFF77A0BF), Color(0xFF86AAC6), Color(0xFF3A6585), Color(0xFF6C98B8),
+            Color(0xFFECF3F8), Color(0xFFD8E5EE), Color(0xFFF6FAFC), Color(0xFF1F3342), Color(0xFFF5FAFD), Color(0xFF5F7F96), Color(0xFFD9E8F2),
+            Color(0xFF2F6A94), Color(0xFFD6E8C4)
+        )
+        val ORMAN = Palet(
+            "orman", "Orman",
+            Color(0xFF5E8A6B), Color(0xFF729A7E), Color(0xFF82A68D), Color(0xFF8FB09A), Color(0xFF466F53), Color(0xFF7A9F85),
+            Color(0xFFEFF5EF), Color(0xFFDCE8DD), Color(0xFFF8FBF8), Color(0xFF24362A), Color(0xFFF7FBF7), Color(0xFF62806B), Color(0xFFDDEBDF),
+            Color(0xFF357048), Color(0xFFF1E3B3)
+        )
+        val KEHRIBAR = Palet(
+            "kehribar", "Kehribar",
+            Color(0xFFB07A4A), Color(0xFFBC8B5E), Color(0xFFC79A70), Color(0xFFCFA57F), Color(0xFF8E5E34), Color(0xFFC08F63),
+            Color(0xFFFAF1E8), Color(0xFFF0DFCE), Color(0xFFFDF8F3), Color(0xFF3A2816), Color(0xFFFFF9F2), Color(0xFF8A6B4F), Color(0xFFF6E3D0),
+            Color(0xFF9A5A22), Color(0xFFD4E3C2)
+        )
+        val MOR = Palet(
+            "mor", "Mor",
+            Color(0xFF7D6AA8), Color(0xFF8E7CB5), Color(0xFF9D8CC0), Color(0xFFA899C8), Color(0xFF61508A), Color(0xFF8D7BB4),
+            Color(0xFFF2EEF8), Color(0xFFE2DAEE), Color(0xFFF9F7FC), Color(0xFF2C2340), Color(0xFFFAF8FE), Color(0xFF75699A), Color(0xFFE6DEF2),
+            Color(0xFF5E4496), Color(0xFFD3E3C4)
+        )
+        val KOMUR = Palet(
+            "komur", "Kömür",
+            Color(0xFF3A3F4B), Color(0xFF4A505D), Color(0xFF59606E), Color(0xFF656C7A), Color(0xFF2B2F39), Color(0xFF474D5A),
+            Color(0xFFEEF0F3), Color(0xFFDDE1E7), Color(0xFFF7F8FA), Color(0xFF1E222B), Color(0xFFF4F6F8), Color(0xFF6B7482), Color(0xFFD5DAE2),
+            Color(0xFF3C5A8A), Color(0xFFCFE3C0)
+        )
+        val TUMU = listOf(GUL, OKYANUS, ORMAN, KEHRIBAR, MOR, KOMUR)
+        fun bul(kod: String) = TUMU.firstOrNull { it.kod == kod } ?: GUL
+        /** Şu an uygulanan tema; değişince renkleri okuyan her şey yeniden çizilir. */
+        var aktif by androidx.compose.runtime.mutableStateOf(GUL)
+    }
+}
+
+val Visne: Color get() = Palet.aktif.visne
+val Yuzey: Color get() = Palet.aktif.yuzey
+val YuzeyAcik: Color get() = Palet.aktif.yuzeyAcik
+val YuzeyKenar: Color get() = Palet.aktif.yuzeyKenar
+val VisneKoyu: Color get() = Palet.aktif.visneKoyu
+val VisneAcik: Color get() = Palet.aktif.visneAcik
+val Krem: Color get() = Palet.aktif.krem
+val KremKoyu: Color get() = Palet.aktif.kremKoyu
+val KremAcik: Color get() = Palet.aktif.kremAcik
+val MetinKoyu: Color get() = Palet.aktif.metinKoyu
+val MetinKrem: Color get() = Palet.aktif.metinKrem
+val SolukKoyu: Color get() = Palet.aktif.solukKoyu
+val SolukKrem: Color get() = Palet.aktif.solukKrem
+val Vurgu: Color get() = Palet.aktif.vurgu
+val VurguAcik: Color get() = Palet.aktif.vurguAcik
 val Yesil = Color(0xFF3F8F5F)
 val YesilAcik = Color(0xFFCFDDC0)
 val Hata = Color(0xFFB3261E)
@@ -32,6 +83,7 @@ val HataAcik = Color(0xFFFFE3DC)
 
 @Composable
 fun EdithTema(icerik: @Composable () -> Unit) {
+    remember { runCatching { Palet.aktif = Palet.bul(Motor.ayarlar.tema) }; 0 }
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Vurgu, onPrimary = KremAcik, background = Visne, surface = Krem,

@@ -192,6 +192,12 @@ class Ayarlar(ctx: Context) {
     var komutOnceki: Boolean
         get() = bool("komut_onceki", true)
         set(v) = bool("komut_onceki", true, v)
+    /** Seçili renk teması (Palet.kod). */
+    var tema: String
+        get() = oku("tema", "gul")
+        set(v) { sp.edit().putString("tema", v).apply() }
+    fun taslakOku(id: String): String = oku("taslak_$id")
+    fun taslakYaz(id: String, v: String) { sp.edit().apply { if (v.isBlank()) remove("taslak_$id") else putString("taslak_$id", v) }.apply() }
     var komutSira: Boolean
         get() = bool("komut_sira", true)
         set(v) = bool("komut_sira", true, v)

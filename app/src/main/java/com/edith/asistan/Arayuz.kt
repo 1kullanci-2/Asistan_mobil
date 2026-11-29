@@ -127,7 +127,7 @@ fun AcilisAnimasyonu() {
             }
         ) {
             val u = size.width / 108f
-            drawRoundRect(Color(0xFFF7ECF0), Offset(6f * u, 6f * u), androidx.compose.ui.geometry.Size(96f * u, 96f * u),
+            drawRoundRect(Krem, Offset(6f * u, 6f * u), androidx.compose.ui.geometry.Size(96f * u, 96f * u),
                 androidx.compose.ui.geometry.CornerRadius(24f * u))
             val yuk = listOf(22f, 46f, 66f, 40f, 16f)
             yuk.forEachIndexed { i, h ->
@@ -135,7 +135,7 @@ fun AcilisAnimasyonu() {
                 val k = 1f - 0.5f * kotlin.math.sin(Math.PI.toFloat() * t)
                 val boy = h * k * u
                 drawRoundRect(
-                    Color(0xFF8C4A63), Offset((20f + i * 16f) * u, 54f * u - boy / 2),
+                    Vurgu, Offset((20f + i * 16f) * u, 54f * u - boy / 2),
                     androidx.compose.ui.geometry.Size(8f * u, boy), androidx.compose.ui.geometry.CornerRadius(4f * u)
                 )
             }
@@ -145,6 +145,12 @@ fun AcilisAnimasyonu() {
 
 @Composable
 fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
+    // Yan panel ya da ayarlar açılınca klavye açık kalmasın
+    val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val odakYonet = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Motor.menuAcik, Motor.ayarAcik) {
+        if (Motor.menuAcik || Motor.ayarAcik) { odakYonet.clearFocus(); klavye?.hide() }
+    }
     Box(
         Modifier.fillMaxSize().background(Visne)
     ) {
@@ -703,6 +709,11 @@ fun ModelDugmesi(dinliyor: Boolean, iptal: () -> Unit) {
 @Composable
 fun GirisCubugu(onMik: (Boolean) -> Unit) {
     var metin by remember { mutableStateOf("") }
+    // Gönderilmemiş yazı sohbet başına taslak olarak saklanır; sohbete dönünce kaldığın yerden devam edersin
+    val taslakId = Motor.aktifId ?: ""
+    var taslakHazir by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(taslakId) { metin = Motor.ayarlar.taslakOku(taslakId); taslakHazir = taslakId }
+    LaunchedEffect(metin) { if (taslakHazir == taslakId && !Motor.dikte) Motor.ayarlar.taslakYaz(taslakId, metin) }
     var onEk by remember { mutableStateOf("") }   // dikte başlarken kutuda olan yazı
     val dinliyor = Motor.faz == Faz.KOMUT
     val dikte = dinliyor && Motor.dikte

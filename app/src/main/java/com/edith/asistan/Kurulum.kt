@@ -181,7 +181,7 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             Aciklama("Sana seslenirken kullanacağım ismi ya da unvanı yaz: “Efendim”, “Patron”, adın… Her cümlede değil, doğal yerlerde kullanırım. Boş bırakırsan özel bir hitap kullanmam.")
                             var hitap by remember { mutableStateOf(Motor.ayarlar.hitap) }
                             Alan(hitap, { hitap = it; Motor.ayarlar.hitap = it }, "Örn. Efendim")
-                            Aciklama("Sonradan Ayarlar → Hitap bölümünden değiştirebilirsin.")
+                            Aciklama("Sonradan Ayarlar → Profil ve görünüm bölümünden değiştirebilirsin.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))

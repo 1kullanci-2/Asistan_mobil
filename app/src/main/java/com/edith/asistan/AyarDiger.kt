@@ -1,6 +1,8 @@
 package com.edith.asistan
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +32,12 @@ import kotlinx.coroutines.launch
 // ───────────────────────── Uyandırma ─────────────────────────
 
 @Composable
-fun SayfaUyandirma(geri: () -> Unit) {
+fun UyandirmaGovde() {
     val a = Motor.ayarlar
     var cumleBasi by remember { mutableStateOf(a.cumleBasi) }
     var sesleKes by remember { mutableStateOf(a.sesleKes) }
     var hoparlor by remember { mutableStateOf(a.hoparlorModu) }
-    SayfaCerceve("Uyandırma", geri) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         HataKutusu()
         Bolum(
             "Uyandırma kelimeleri",
@@ -88,7 +90,7 @@ fun SayfaUyandirma(geri: () -> Unit) {
 // ───────────────────────── Mikrofon ─────────────────────────
 
 @Composable
-fun SayfaMikrofon(geri: () -> Unit) {
+fun MikrofonGovde() {
     val a = Motor.ayarlar
     var soru by remember { mutableStateOf(a.soruSorunca) }
     var her by remember { mutableStateOf(a.herCevapta) }
@@ -96,8 +98,7 @@ fun SayfaMikrofon(geri: () -> Unit) {
     var takip by remember { mutableStateOf(a.takipZamanAsimi) }
     var sessizlik by remember { mutableStateOf(a.sessizlikSuresi) }
     var kapi by remember { mutableStateOf(a.sessizlikKapisi) }
-    SayfaCerceve("Mikrofon", geri) {
-        HataKutusu()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Bolum("Mikrofon testi", "Konuş ve iki dilin ne duyduğunu gör. Test bitince mikrofon kendiliğinden kapanır.") {
             Dugme(if (Motor.testAktif) "Testi durdur" else "Testi başlat", DugmeTuru.BIRINCIL) { Motor.testDegistir() }
             Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(KremKoyu)) {
@@ -409,12 +410,13 @@ fun SayfaPanel(geri: () -> Unit) {
 }
 
 
-/** Asistanın kullanıcıya nasıl hitap edeceği. */
+/** Profil (hitap) ve görünüm (renk teması). */
 @Composable
-fun SayfaHitap(geri: () -> Unit) {
+fun SayfaProfil(geri: () -> Unit) {
     val a = Motor.ayarlar
     var hitap by remember { mutableStateOf(a.hitap) }
-    SayfaCerceve("Hitap", geri) {
+    SayfaCerceve("Profil ve görünüm", geri) {
+        BolumEtiketi("PROFİL")
         Bolum(
             "Sana nasıl seslenilsin?",
             "Yazdığın isim ya da unvan yapay zekâya bildirilir; cevaplarda her cümlede değil, doğal yerlerde kullanılır. Boş bırakırsan özel bir hitap kullanılmaz."
@@ -426,5 +428,40 @@ fun SayfaHitap(geri: () -> Unit) {
                 }
             }
         }
+        BolumEtiketi("GÖRÜNÜM")
+        Bolum("Uygulama teması", "Renkler anında değişir. Daha çok tema ileride eklenecek.") {
+            Palet.TUMU.chunked(3).forEach { satir ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    satir.forEach { p ->
+                        val secili = Palet.aktif.kod == p.kod
+                        androidx.compose.material3.Surface(
+                            onClick = { Palet.aktif = p; a.tema = p.kod },
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = KremAcik,
+                            border = androidx.compose.foundation.BorderStroke(if (secili) 2.dp else 1.dp, if (secili) Vurgu else KremKoyu)
+                        ) {
+                            Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.visne), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.krem))
+                                }
+                                Text(p.ad, color = MetinKoyu, fontSize = 13.sp, fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                    repeat(3 - satir.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** Uyandırma ve mikrofon ayarları tek sayfada. */
+@Composable
+fun SayfaUyanMik(geri: () -> Unit) {
+    SayfaCerceve("Uyandırma ve mikrofon", geri) {
+        BolumEtiketi("UYANDIRMA")
+        UyandirmaGovde()
+        BolumEtiketi("MİKROFON")
+        MikrofonGovde()
     }
 }

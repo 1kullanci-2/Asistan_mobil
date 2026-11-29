@@ -26,7 +26,9 @@ fun AyarlarEkrani(kapat: () -> Unit) {
     val ust = mapOf("ses_gemini" to "ses", "ses_eleven" to "ses") + Ayarlar.YAPAY_ZEKA_SERVISLER.associate { "ai_$it" to "ai" }
     BackHandler { if (sayfa == "ana") kapat() else sayfa = ust[sayfa] ?: "ana" }
     DisposableEffect(Unit) { onDispose { Motor.testiBitir() } }
-    LaunchedEffect(sayfa) { Motor.izinYenile() }
+    val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val odakYonet = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(sayfa) { Motor.izinYenile(); odakYonet.clearFocus(); klavye?.hide() }
 
     when (sayfa) {
         "ai" -> SayfaYapayZeka(geri = { sayfa = "ana" }, git = { sayfa = it })
@@ -35,11 +37,10 @@ fun AyarlarEkrani(kapat: () -> Unit) {
         "ses" -> SayfaSes(geri = { sayfa = "ana" }, git = { sayfa = it })
         "ses_gemini" -> SayfaGemini { sayfa = "ses" }
         "ses_eleven" -> SayfaEleven { sayfa = "ses" }
-        "uyan" -> SayfaUyandirma { sayfa = "ana" }
-        "mik" -> SayfaMikrofon { sayfa = "ana" }
+        "uyan" -> SayfaUyanMik { sayfa = "ana" }
         "bag" -> SayfaBaglanti { sayfa = "ana" }
         "panel" -> SayfaPanel { sayfa = "ana" }
-        "hitap" -> SayfaHitap { sayfa = "ana" }
+        "profil" -> SayfaProfil { sayfa = "ana" }
         else -> AnaAyarlar(kapat) { sayfa = it }
     }
 }
@@ -50,21 +51,20 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
         val a = Motor.ayarlar
         val satirlar = listOf(
             listOf(
-                Triple("ai", "Yapay zeka", "Gemini, Groq, Mistral, Cerebras ve modelleri"),
-                Triple("ses", "Ses", "Motor sırası, Gemini ve ElevenLabs sesleri")
+                Triple("kullanici", "Profil ve görünüm", "Hitap, renk teması"),
+                Triple("ai", "Yapay zeka", "Gemini, Groq, Mistral, Cerebras ve modelleri")
             ),
             listOf(
-                Triple("uyan", "Uyandırma", "Kelimeler, telaffuz öğrenme, algılama"),
-                Triple("mik", "Mikrofon", "Test, konuşma akışı, süreler, modeller")
+                Triple("ses", "Ses", "Motor sırası, Gemini ve ElevenLabs sesleri"),
+                Triple("uyan", "Uyandırma ve mikrofon", "Kelimeler, algılama, test, süreler, modeller")
             ),
             listOf(
                 Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
                 Triple("panel", "Özellikler ve izinler", "Telefon komutları, sürekli dinleme, izinler")
             ),
-            listOf(Triple("hitap", "Hitap", "Asistanın sana nasıl seslendiği")),
             listOf(Triple("guncelleme", "Hakkında", "Sürüm, güncelleme ve değişiklikler"))
         )
-        val hedef = mapOf("ai" to "ai", "ses" to "ses", "uyan" to "uyan", "mik" to "mik", "baglanti" to "bag", "panel" to "panel", "hitap" to "hitap", "guncelleme" to "guncelleme")
+        val hedef = mapOf("kullanici" to "profil", "ai" to "ai", "ses" to "ses", "uyan" to "uyan", "baglanti" to "bag", "panel" to "panel", "guncelleme" to "guncelleme")
         for (satir in satirlar) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Max),

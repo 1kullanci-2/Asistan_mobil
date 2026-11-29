@@ -78,9 +78,9 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
             "model", "ai" -> { // ayar çubukları: model / yapay zeka
                 drawLine(renk, Offset(4f * u, 8f * u), Offset(20f * u, 8f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(4f * u, 16f * u), Offset(20f * u, 16f * u), 1.9f * u, StrokeCap.Round)
-                drawCircle(Color(0xFFC194A3), 2.6f * u, Offset(9f * u, 8f * u))
+                drawCircle(YuzeyAcik, 2.6f * u, Offset(9f * u, 8f * u))
                 drawCircle(renk, 2.6f * u, Offset(9f * u, 8f * u), style = kalem)
-                drawCircle(Color(0xFFC194A3), 2.6f * u, Offset(15f * u, 16f * u))
+                drawCircle(YuzeyAcik, 2.6f * u, Offset(15f * u, 16f * u))
                 drawCircle(renk, 2.6f * u, Offset(15f * u, 16f * u), style = kalem)
             }
             "kullanici" -> { // kişi
