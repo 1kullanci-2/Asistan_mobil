@@ -754,6 +754,36 @@ object Motor : DinleyiciGeri {
         duzenleMetin = m.metin
     }
 
+    /** Yeniden denenecek kullanıcı mesajının sırası: kullanıcı mesajıysa kendisi, cevapsa ondan önceki kullanıcı mesajı. */
+    private fun denemeSirasi(i: Int): Int {
+        var j = i
+        while (j >= 0 && (mesajlar.getOrNull(j)?.kullanici != true)) j--
+        return j
+    }
+
+    fun yenidenDeneIste(i: Int) {
+        val u = denemeSirasi(i)
+        if (u < 0) return
+        if (mesajlar.size - u > 2) mesajUyari = "tekrar" to u else yenidenDene(u)
+    }
+
+    /** Mesaj ve sonrası silinir; aynı metin ve aynı eklerle istek yeniden gönderilir. */
+    fun yenidenDene(i: Int) {
+        val k = aktif ?: return
+        val u = denemeSirasi(i)
+        val m = mesajlar.getOrNull(u) ?: return
+        if (faz == Faz.ISLE || faz == Faz.KONUS) { aktifIsiDurdur(); Ses.kes() }
+        val metin = m.metin
+        val ek = m.ekler
+        while (k.mesajlar.size > u) k.mesajlar.removeAt(k.mesajlar.lastIndex)
+        while (mesajlar.size > u) mesajlar.removeAt(mesajlar.lastIndex)
+        k.ozet = ""; k.ozetKapsam = 0
+        kaydetKayit(k)
+        ekler.clear()
+        ekler.addAll(ek)
+        gonder(metin, sesli = false)
+    }
+
     fun duzenleIptal() { duzenleIndex = -1; duzenleMetin = "" }
 
     /** Düzenlenen mesaj ve sonrası geçmişten silinir; yeni metin, ondan önceki geçmişle yeniden gönderilir. */

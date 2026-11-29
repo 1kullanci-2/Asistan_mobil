@@ -149,8 +149,10 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
     // Yan panel ya da ayarlar açılınca klavye açık kalmasın
     val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val odakYonet = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(Motor.menuAcik, Motor.ayarAcik) {
-        if (Motor.menuAcik || Motor.ayarAcik) { odakYonet.clearFocus(); klavye?.hide() }
+    val metinDisiIs = Motor.menuAcik || Motor.ayarAcik || Motor.ekPaneli || Motor.modelPaneli || Motor.mesajMenusu >= 0 ||
+        Motor.mesajUyari != null || Motor.onay != null || Motor.ekGoruntule != null
+    LaunchedEffect(metinDisiIs) {
+        if (metinDisiIs) { odakYonet.clearFocus(); klavye?.hide() }
     }
     Box(
         Modifier.fillMaxSize().background(Visne)
@@ -892,20 +894,21 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
 fun MesajUyarisi() {
     val u = Motor.mesajUyari ?: return
     val sil = u.first == "sil"
+    val tekrar = u.first == "tekrar"
     AlertDialog(
         onDismissRequest = { Motor.mesajUyari = null },
         containerColor = Krem,
-        title = { Text(if (sil) "Mesaj silinsin mi?" else "Mesaj düzenlensin mi?", color = MetinKoyu, fontFamily = FontFamily.Serif) },
+        title = { Text(if (sil) "Mesaj silinsin mi?" else if (tekrar) "Yeniden denensin mi?" else "Mesaj düzenlensin mi?", color = MetinKoyu, fontFamily = FontFamily.Serif) },
         text = {
             Text(
-                if (sil) "Bu ve sonrasındaki mesajlar silinecek." else "Bu ve sonrasındaki mesajlar silinecek. Düzenlediğini gönderince cevap yeniden üretilir.",
+                if (sil) "Bu ve sonrasındaki mesajlar silinecek." else if (tekrar) "Bu mesajdan sonrası silinecek; aynı mesaj ve ekleriyle istek yeniden gönderilir." else "Bu ve sonrasındaki mesajlar silinecek. Düzenlediğini gönderince cevap yeniden üretilir.",
                 color = SolukKoyu, fontSize = 14.sp, lineHeight = 20.sp
             )
         },
         confirmButton = {
             Text(
-                if (sil) "Sil" else "Düzenle",
-                Modifier.clickable { Motor.mesajUyari = null; if (sil) Motor.mesajSil(u.second) else Motor.duzenleBaslat(u.second) }.padding(12.dp),
+                if (sil) "Sil" else if (tekrar) "Dene" else "Düzenle",
+                Modifier.clickable { Motor.mesajUyari = null; if (sil) Motor.mesajSil(u.second) else if (tekrar) Motor.yenidenDene(u.second) else Motor.duzenleBaslat(u.second) }.padding(12.dp),
                 color = if (sil) Hata else Vurgu, fontWeight = FontWeight.SemiBold
             )
         },
@@ -948,6 +951,7 @@ fun MesajMenusu() {
                 }
                 Satir("kopya", "Kopyala", MetinKoyu) { m?.let { pano.setText(androidx.compose.ui.text.AnnotatedString(it.metin)) } }
                 if (m?.kullanici == true) Satir("kalem", "Düzenle", MetinKoyu) { Motor.duzenleIste(i) }
+                if (m?.not != true) Satir("yenile", "Yeniden dene", MetinKoyu) { Motor.yenidenDeneIste(i) }
                 Satir("cop", "Sil", Hata) { Motor.mesajSilIste(i) }
             }
         }

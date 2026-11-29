@@ -116,6 +116,13 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 drawLine(renk, Offset(14f * u, 4f * u), Offset(14f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(14f * u, 8.5f * u), Offset(18.5f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
             }
+            "yenile" -> { // dairesel ok
+                val p = Path()
+                p.arcTo(androidx.compose.ui.geometry.Rect(5f * u, 5f * u, 19f * u, 19f * u), -60f, 300f, true)
+                drawPath(p, renk, style = kalem)
+                drawLine(renk, Offset(17.5f * u, 3.5f * u), Offset(17.8f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(17.8f * u, 7.4f * u), Offset(13.9f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
+            }
             "nota" -> { // müzik notası (kapak yokken)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(15.5f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(9f * u, 7.2f * u), 1.9f * u, StrokeCap.Round)
