@@ -150,7 +150,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
     val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val odakYonet = androidx.compose.ui.platform.LocalFocusManager.current
     val metinDisiIs = Motor.menuAcik || Motor.ayarAcik || Motor.ekPaneli || Motor.modelPaneli || Motor.mesajMenusu >= 0 ||
-        Motor.mesajUyari != null || Motor.onay != null || Motor.ekGoruntule != null || Motor.ekCiz != null
+        Motor.mesajUyari != null || Motor.onay != null || Motor.ekGoruntule != null || Motor.ekCiz != null || Motor.dosyaPaneli != null
     LaunchedEffect(metinDisiIs) {
         if (metinDisiIs) { odakYonet.clearFocus(); klavye?.hide() }
     }
@@ -174,6 +174,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
             EkPaneli()
             EkGoruntuleyici()
             EkCizimKatmani()
+            DosyaPaneli()
             MesajUyarisi()
             GuncellemePaneli()
             IpucuPaneli()
@@ -481,6 +482,7 @@ fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Uni
         if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler)
         m.sarki?.let { SarkiKarti(it) }
         if (m.sira.isNotEmpty()) SiraKartlari(m.sira)
+        m.ekler.filter { it.tur == "uretilen" }.forEach { DosyaSatiri(it) }
     }
 }
 
@@ -505,6 +507,7 @@ fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "")
 
 fun islemAdi(s: String): String = when (s) {
     "web_ara" -> "Web'de arama yapıldı"
+    "dosya_olustur" -> "Dosya oluşturuldu"
     "tel_fener_ac" -> "Fener açıldı"
     "tel_fener_kapat" -> "Fener kapatıldı"
     "tel_fener" -> "Fener denendi"

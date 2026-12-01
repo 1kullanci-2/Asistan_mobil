@@ -371,3 +371,61 @@ fun EkCizimKatmani() {
         Motor.ekCiz = null
     }
 }
+
+/** Yapay zekanın ürettiği dosya: ince uzun kart (ad.uzantı) ve sağda paylaş/indir simgesi. */
+@Composable
+fun DosyaSatiri(e: Ek) {
+    Surface(
+        onClick = { Motor.dosyaPaneli = e }, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Simge("dosya", Vurgu, Modifier.size(26.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.ad, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (e.uzanti.isNotBlank()) Text(e.uzanti, color = SolukKoyu, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(KremKoyu), contentAlignment = Alignment.Center) {
+                Simge("paylas", MetinKoyu, Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+/** Dosya kartına basınca alttan açılan panel: İndir ve Paylaş. */
+@Composable
+fun DosyaPaneli() {
+    val e = Motor.dosyaPaneli
+    val ctx = LocalContext.current
+    BackHandler(e != null) { Motor.dosyaPaneli = null }
+    AnimatedVisibility(visible = e != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(120))) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { Motor.dosyaPaneli = null },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            val sekil = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Column(
+                Modifier.fillMaxWidth().clip(sekil).background(Krem).border(1.dp, KremKoyu, sekil)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .navigationBarsPadding().padding(horizontal = 18.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(e?.ad ?: "", color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EkSecenek("indir", "İndir", Modifier.weight(1f)) {
+                        if (e != null) {
+                            val tamam = Uretim.indir(ctx, e)
+                            android.widget.Toast.makeText(ctx, if (tamam) "İndirilenler klasörüne kaydedildi" else "Kaydedilemedi", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        Motor.dosyaPaneli = null
+                    }
+                    EkSecenek("paylas", "Paylaş", Modifier.weight(1f)) {
+                        if (e != null) runCatching { Uretim.paylas(ctx, e) }
+                        Motor.dosyaPaneli = null
+                    }
+                }
+            }
+        }
+    }
+}

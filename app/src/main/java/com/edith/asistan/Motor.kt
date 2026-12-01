@@ -73,6 +73,7 @@ object Motor : DinleyiciGeri {
     val ekler = androidx.compose.runtime.mutableStateListOf<Ek>()
     var ekPaneli by mutableStateOf(false)
     var ekCiz by mutableStateOf<Ek?>(null)
+    var dosyaPaneli by mutableStateOf<Ek?>(null)   // yapay zekanın ürettiği dosya için indir/paylaş paneli
     var ekGoruntule by mutableStateOf<Pair<List<Ek>, Int>?>(null)
     val sohbetler = mutableStateListOf<SohbetBaslik>()
     var aktifId by mutableStateOf<String?>(null)
@@ -965,6 +966,7 @@ object Motor : DinleyiciGeri {
             val detayId = UUID.randomUUID().toString().take(10)
             var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
             var siraKartlari: List<SiraSarki> = emptyList()
+            val uretilen = ArrayList<Ek>()
             var sarkiKarti: Sarki? = null           // müzik komutunun gösterdiği şarkı kartı
             if (aktif === kayit) { canliIslemler = emptyList(); islemEtiket = ""; canliDetayId = detayId }
             val konus = sesli || !ayarlar.sadeceSesliKomutta
@@ -1074,6 +1076,22 @@ object Motor : DinleyiciGeri {
                                         adimYaz(""); islemBitti()
                                     }
                                 }
+                                if (ad == "dosya_olustur") {
+                                    islemBasla("dosya_olustur", "Dosya hazırlanıyor…")
+                                    adimYaz("Dosya hazırlanıyor")
+                                    try {
+                                        val adi = args.optString("ad")
+                                        val icerik = args.optString("icerik")
+                                        val ek = Uretim.olustur(ctx, adi, icerik)
+                                        uretilen.add(ek)
+                                        IslemDetay.ekle(detayId, Detay("dosya_olustur", ek.ad, "${icerik.length} karakter"))
+                                        return@cagir "Dosya oluşturuldu ve kullanıcıya dosya kartı olarak gösterildi: ${ek.ad}. İçeriği sohbette tekrar yazma; yalnızca kısa bir açıklama yap."
+                                    } catch (x: Exception) {
+                                        return@cagir "Dosya oluşturulamadı: ${x.message}"
+                                    } finally {
+                                        adimYaz(""); islemBitti()
+                                    }
+                                }
                                 if (ad.startsWith("telefon_")) {
                                     if (aktif === kayit) islemEtiket = "Telefon komutu çalışıyor…"
                                     adimYaz("Telefon komutu çalışıyor")
@@ -1124,7 +1142,7 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari))
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList()))
                         if (kartlar.isNotEmpty()) bekleyenKisiler = kartlar
                         detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
@@ -1145,7 +1163,7 @@ object Motor : DinleyiciGeri {
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
                         if (yarim.isNotEmpty()) {
-                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari))
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList()))
                             detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         }
                     }
@@ -1418,6 +1436,17 @@ object Motor : DinleyiciGeri {
                 JSONObject().put("type", "object")
                     .put("properties", JSONObject().put("sorgu", JSONObject().put("type", "string").put("description", "Aranacak ifade")))
                     .put("required", org.json.JSONArray().put("sorgu"))
+            )
+        )
+        liste.add(
+            GeminiArac(
+                "dosya_olustur",
+                "Kullanıcı bir dosya (kod, HTML, PDF, metin, CSV, JSON vb.) istediğinde dosyayı bu araçla oluştur; içeriği sohbete YAZMA, dosya kullanıcıya kart olarak gösterilir. PDF için içeriği düz metin olarak ver ('# ' başlık, '## ' alt başlık, '- ' madde kullanılabilir). Dosya adını uzantısıyla ver.",
+                JSONObject().put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("ad", JSONObject().put("type", "string").put("description", "Uzantılı dosya adı, örn. rapor.pdf, sayfa.html, kod.py"))
+                        .put("icerik", JSONObject().put("type", "string").put("description", "Dosyanın tam içeriği")))
+                    .put("required", org.json.JSONArray().put("ad").put("icerik"))
             )
         )
         ayarlar.baglantilar.forEachIndexed { i, b ->

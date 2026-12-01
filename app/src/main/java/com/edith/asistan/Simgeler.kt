@@ -123,6 +123,20 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 drawLine(renk, Offset(17.5f * u, 3.5f * u), Offset(17.8f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(17.8f * u, 7.4f * u), Offset(13.9f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
             }
+            "paylas" -> { // açık kutu (iki yan çizgi + alt çizgi) ve ortadan yukarı çıkan ok
+                drawLine(renk, Offset(5f * u, 14f * u), Offset(5f * u, 19f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(19f * u, 14f * u), Offset(19f * u, 19f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(5f * u, 19f * u), Offset(19f * u, 19f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(12f * u, 15f * u), Offset(12f * u, 5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(8.5f * u, 8.5f * u), Offset(12f * u, 5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(15.5f * u, 8.5f * u), Offset(12f * u, 5f * u), 1.9f * u, StrokeCap.Round)
+            }
+            "indir" -> { // aşağı ok + tepsi
+                drawLine(renk, Offset(12f * u, 4.5f * u), Offset(12f * u, 14.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(8f * u, 10.5f * u), Offset(12f * u, 14.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(16f * u, 10.5f * u), Offset(12f * u, 14.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(5f * u, 19f * u), Offset(19f * u, 19f * u), 1.9f * u, StrokeCap.Round)
+            }
             "nota" -> { // müzik notası (kapak yokken)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(15.5f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(9f * u, 7.2f * u), 1.9f * u, StrokeCap.Round)
