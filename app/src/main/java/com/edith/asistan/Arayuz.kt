@@ -724,7 +724,8 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
     val taslakId = Motor.aktifId ?: ""
     var taslakHazir by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(taslakId) { metin = Motor.ayarlar.taslakOku(taslakId); taslakHazir = taslakId }
-    LaunchedEffect(metin) { if (taslakHazir == taslakId && !Motor.dikte) Motor.ayarlar.taslakYaz(taslakId, metin) }
+    // Yalnızca başlamış (en az bir mesajı olan) sohbetlerin taslağı saklanır; boş yeni oturumunki saklanmaz
+    LaunchedEffect(metin) { if (taslakHazir == taslakId && taslakId.isNotEmpty() && !Motor.dikte) Motor.ayarlar.taslakYaz(taslakId, metin) }
     var onEk by remember { mutableStateOf("") }   // dikte başlarken kutuda olan yazı
     val dinliyor = Motor.faz == Faz.KOMUT
     val dikte = dinliyor && Motor.dikte
