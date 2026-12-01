@@ -139,16 +139,17 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                         }
                         "tanitim" -> {
                             Text("Mesaj kutusu", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
-                            Aciklama("Her şey tek çubukta. Üç düğmenin ne yaptığına bir göz at; çubuk burada yalnızca örnektir.")
+                            Aciklama("Her şey tek çubukta. Düğmelerin ne yaptığına bir göz at; çubuk burada yalnızca örnektir.")
                             DemoKutu()
-                            Tanitim("1", "ai", "Model", "Cevabı hangi yapay zekânın vereceğini seçersin. Dinlerken bu düğme ✕ olur: dinlemeyi iptal eder, söylediklerin silinir, hiçbir şey gönderilmez.")
-                            Tanitim("2", "mik", "Mikrofon (yazıya dök)", "Konuşursun, söylediklerin kutuya yazılır. Hiçbir şey kendiliğinden gönderilmez. Kare düğme dinlemeyi durdurur; yazıyı düzenleyebilir ya da mikrofonla devam edebilirsin. Gönder'e basarsan dinleme biter ve mesaj hemen gider.")
-                            Tanitim("3", "canli", "Canlı konuşma", "Sohbet eder gibi konuşursun; 1–2 saniye sessiz kalınca mesaj kendiliğinden gönderilir. Kare düğme dinlemeyi durdurup mesajı hemen gönderir. “Hey edit” dediğinde de bu mod başlar.")
+                            Tanitim("1", "arti", "Ekle (+)", "Kamera, fotoğraflar ya da dosya eklersin; birden fazla fotoğraf seçebilir, göndermeden üzerine çizebilirsin.")
+                            Tanitim("2", "model", "Model", "Yazmaya başlayınca “+” düğmesinin yanında belirir; cevabı hangi yapay zekânın vereceğini seçersin. Dinlerken ✕ olur: dinlemeyi iptal eder, söylediklerin silinir, hiçbir şey gönderilmez.")
+                            Tanitim("3", "mik", "Mikrofon (yazıya dök)", "Konuşursun, söylediklerin kutuya yazılır. Hiçbir şey kendiliğinden gönderilmez. Kare düğme dinlemeyi durdurur; yazıyı düzenleyebilir ya da mikrofonla devam edebilirsin. Gönder'e basarsan dinleme biter ve mesaj hemen gider.")
+                            Tanitim("4", "canli", "Canlı konuşma", "Sohbet eder gibi konuşursun; 1–2 saniye sessiz kalınca mesaj kendiliğinden gönderilir. Kare düğme dinlemeyi durdurup mesajı hemen gönderir. “Hey edit” dediğinde de bu mod başlar.")
                         }
                         "asistan" -> {
                             Simge("panel", Krem, Modifier.size(56.dp))
                             Text("Varsayılan asistan", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
-                            Aciklama("Güç tuşuna ya da ana ekran hareketine uzun basınca, başka bir uygulamadayken bile E.D.I.T.H.'in küçük panelinin açılması için bunu seçmen gerekir.")
+                            Aciklama("Güç tuşuna ya da ana ekran hareketine uzun basınca, başka bir uygulamadayken bile E.D.I.T.H.'in ekranın altında küçük, ince bir paneli açılır. Dinlerken dalgalar hareket eder; cevap gelince panel genişleyip yalnızca o anki cevabı gösterir, üstteki hoparlör simgesiyle sesi kapatabilirsin. Bunun için E.D.I.T.H.'i varsayılan asistan seçmen gerekir.")
                             if (Motor.asistanSecili) Durum("E.D.I.T.H. varsayılan asistan")
                             else KurulumDugme("Asistan ayarını aç", true) { Motor.ayarAc("asistan") }
                             Aciklama("Varsayılan asistan yapmak istemezsen sorun değil. Yine de başka uygulamaların üstünde kullanmak istersen Ayarlar → Özellikler ve izinler bölümünden “Diğer uygulamaların üzerinde göster” iznini verebilirsin. Bu izni kendiliğinden istemiyoruz.")
@@ -267,11 +268,11 @@ private fun DemoKutu() {
         Modifier.fillMaxWidth().cam(sekil).padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Daire("ai", YuzeyAcik, MetinKrem, "1")
+        Daire("arti", YuzeyAcik, MetinKrem, "1")
         Text("Mesaj yaz…", Modifier.weight(1f).padding(horizontal = 12.dp), color = MetinKoyu.copy(alpha = 0.55f), fontSize = 16.sp)
-        Daire("mik", YuzeyAcik, MetinKrem, "2")
+        Daire("mik", YuzeyAcik, MetinKrem, "3")
         Spacer(Modifier.width(6.dp))
-        Daire("canli", Vurgu, KremAcik, "3", 22.dp)
+        Daire("canli", Vurgu, KremAcik, "4", 22.dp)
     }
 }
 

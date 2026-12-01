@@ -50,6 +50,7 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
     SayfaCerceve("Ayarlar", kapat) {
         val a = Motor.ayarlar
         val satirlar = listOf(
+            listOf(Triple("bilgi", "Hakkında", "Sürüm, güncelleme ve değişiklikler")),
             listOf(
                 Triple("kullanici", "Profil ve görünüm", "Hitap, renk teması"),
                 Triple("ai", "Yapay zeka", "Gemini, Groq, Mistral, Cerebras ve modelleri")
@@ -62,9 +63,8 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
                 Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
                 Triple("panel", "Özellikler ve izinler", "Telefon komutları, sürekli dinleme, izinler")
             ),
-            listOf(Triple("guncelleme", "Hakkında", "Sürüm, güncelleme ve değişiklikler"))
         )
-        val hedef = mapOf("kullanici" to "profil", "ai" to "ai", "ses" to "ses", "uyan" to "uyan", "baglanti" to "bag", "panel" to "panel", "guncelleme" to "guncelleme")
+        val hedef = mapOf("kullanici" to "profil", "ai" to "ai", "ses" to "ses", "uyan" to "uyan", "baglanti" to "bag", "panel" to "panel", "bilgi" to "guncelleme")
         for (satir in satirlar) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Max),

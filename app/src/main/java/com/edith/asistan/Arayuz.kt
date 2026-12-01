@@ -204,6 +204,8 @@ fun OnayDiyalogu() {
 fun UstCubuk(menu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         CamDugme("menu", menu)
+        Spacer(Modifier.weight(1f))
+        CamDugme("yeni") { Motor.yeniSohbet() }
     }
 }
 

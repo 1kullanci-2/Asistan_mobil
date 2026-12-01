@@ -137,6 +137,11 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 drawLine(renk, Offset(16f * u, 10.5f * u), Offset(12f * u, 14.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(5f * u, 19f * u), Offset(19f * u, 19f * u), 1.9f * u, StrokeCap.Round)
             }
+            "bilgi" -> { // daire içinde "i"
+                drawCircle(renk, 8.5f * u, Offset(12f * u, 12f * u), style = kalem)
+                drawLine(renk, Offset(12f * u, 11f * u), Offset(12f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
+                drawCircle(renk, 1.15f * u, Offset(12f * u, 7.9f * u))
+            }
             "nota" -> { // müzik notası (kapak yokken)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(15.5f * u, 16.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(15.5f * u, 5.5f * u), Offset(9f * u, 7.2f * u), 1.9f * u, StrokeCap.Round)
