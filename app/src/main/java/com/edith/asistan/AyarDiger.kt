@@ -56,18 +56,6 @@ fun UyandirmaGovde() {
                     }
                 }
             }
-            if (Motor.ogrenKelime != null || Motor.ogrenMesaj != null) {
-                AltKutu {
-                    Text(Motor.ogrenMesaj ?: "", color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    if (Motor.ogrenCanli.isNotBlank()) Text(Motor.ogrenCanli, color = SolukKoyu, fontSize = 12.sp)
-                    if (Motor.ogrenKelime != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Dugme("Bitir", DugmeTuru.BIRINCIL, Modifier.weight(1f)) { Motor.ogrenBitir(false) }
-                            Dugme("İptal", DugmeTuru.IKINCIL, Modifier.weight(1f)) { Motor.ogrenBitir(true) }
-                        }
-                    }
-                }
-            }
         }
         Bolum("Algılama") {
             Anahtarli("Sadece cümle başında", "Kelime cümlenin ortasında geçerse uyanmaz.", cumleBasi) {

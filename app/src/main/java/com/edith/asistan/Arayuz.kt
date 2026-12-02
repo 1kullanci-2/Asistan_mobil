@@ -167,6 +167,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
             }
             YanPanel()
             if (Motor.ayarAcik) AyarlarEkrani { Motor.ayarAcik = false }
+            if (Motor.egitimAcik) EgitimEkrani()
             OnayDiyalogu()
             ModelPaneli()
             IslemPaneli()
@@ -205,7 +206,7 @@ fun UstCubuk(menu: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         CamDugme("menu", menu)
         Spacer(Modifier.weight(1f))
-        CamDugme("yeni") { Motor.yeniSohbet() }
+        CamDugme("yeni_sohbet") { Motor.yeniSohbet() }
     }
 }
 

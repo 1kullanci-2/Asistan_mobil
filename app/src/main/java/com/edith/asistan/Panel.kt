@@ -378,14 +378,14 @@ private fun PanelDugme(yazi: String, mod: Modifier, vurgulu: Boolean, tikla: () 
 
 /** İki üst üste binen ince çizgi; genlik mikrofon seviyesini (dinlerken) ya da konuşma ritmini izler. */
 @Composable
-fun Dalga(mod: Modifier) {
+fun Dalga(mod: Modifier, zorla: Boolean = false) {
     val gecis = rememberInfiniteTransition(label = "dalga")
     val ikiPi = (2 * Math.PI).toFloat()
     val evre by gecis.animateFloat(0f, ikiPi, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "evre")
     val nabiz by gecis.animateFloat(0.45f, 0.75f, infiniteRepeatable(tween(520, easing = LinearEasing)), label = "nabiz")
     val hedef = when (Motor.faz) {
         Faz.KOMUT -> 0.12f + Motor.seviye * 0.88f
-        else -> 0f   // dinlemiyorken dalga durur (düz çizgi)
+        else -> if (zorla) 0.12f + Motor.seviye * 0.88f else 0f   // dinlemiyorken dalga durur (düz çizgi)
     }
     val genlik by animateFloatAsState(hedef, tween(120), label = "genlik")
     Canvas(mod) {

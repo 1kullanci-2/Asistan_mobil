@@ -211,6 +211,18 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 p.lineTo(17.5f * u, 11.5f * u)
                 drawPath(p, renk, style = Stroke(width = 2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
+            "yeni_sohbet" -> { // konuşma balonu, ortasında artı
+                val p = Path()
+                p.moveTo(6.5f * u, 4.5f * u); p.lineTo(17.5f * u, 4.5f * u)
+                p.quadraticBezierTo(20f * u, 4.5f * u, 20f * u, 7f * u); p.lineTo(20f * u, 14f * u)
+                p.quadraticBezierTo(20f * u, 16.5f * u, 17.5f * u, 16.5f * u); p.lineTo(11f * u, 16.5f * u)
+                p.lineTo(7f * u, 20f * u); p.lineTo(7f * u, 16.5f * u)
+                p.quadraticBezierTo(4f * u, 16.5f * u, 4f * u, 14f * u); p.lineTo(4f * u, 7f * u)
+                p.quadraticBezierTo(4f * u, 4.5f * u, 6.5f * u, 4.5f * u); p.close()
+                drawPath(p, renk, style = kalem)
+                drawLine(renk, Offset(12f * u, 7.8f * u), Offset(12f * u, 13.2f * u), 1.8f * u, StrokeCap.Round)
+                drawLine(renk, Offset(9.3f * u, 10.5f * u), Offset(14.7f * u, 10.5f * u), 1.8f * u, StrokeCap.Round)
+            }
             "yeni" -> {
                 drawLine(renk, Offset(12f * u, 5f * u), Offset(12f * u, 19f * u), 2f * u, StrokeCap.Round)
                 drawLine(renk, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), 2f * u, StrokeCap.Round)

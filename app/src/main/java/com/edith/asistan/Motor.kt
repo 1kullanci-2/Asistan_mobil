@@ -130,6 +130,13 @@ object Motor : DinleyiciGeri {
     var ogrenMesaj by mutableStateOf<String?>(null)
     var ogrenCanli by mutableStateOf("")
     var ogrenSurum by mutableStateOf(0)
+    // Tam ekran uyandırma eğitimi
+    var egitimAcik by mutableStateOf(false)
+    var egitimAdim by mutableStateOf(0)
+    var egitimMetin by mutableStateOf("")
+    var egitimKesin by mutableStateOf(false)
+    var egitimOzet by mutableStateOf<String?>(null)
+    val egitimKabul = mutableStateListOf<String>()
     private var testIcinAcildi = false
 
     // ── ElevenLabs verileri
@@ -1311,13 +1318,46 @@ object Motor : DinleyiciGeri {
         if (ogrenKelime != null) return
         ogrenKelime = w
         ogrenOrnekler.clear()
-        ogrenMesaj = "“$w” de, yarım saniye bekle — 0 / $OGREN_HEDEF"
-        ogrenCanli = "Sessiz bir ortamda sadece kelimeyi söyleyin."
+        egitimAdim = 0; egitimMetin = ""; egitimKesin = false; egitimOzet = null; egitimKabul.clear()
+        egitimAcik = true
         if (!mikAcik) {
             testIcinAcildi = true
             mikrofonAc()
         }
         testModuGuncelle()
+    }
+
+    private fun egitimIlerle() {
+        egitimMetin = ""; egitimKesin = false
+        egitimAdim++
+        if (egitimAdim < OGREN_HEDEF) return
+        val w = ogrenKelime ?: return
+        val yeni = egitimKabul.distinct().filter { t ->
+            Uyandirma.varyasyonUygun(t) && t != w && t !in Uyandirma.TOHUM[w].orEmpty() && t !in ayarlar.ogrenilen(w)
+        }
+        if (yeni.isNotEmpty()) ayarlar.ogrenilen(w, (ayarlar.ogrenilen(w) + yeni).toSortedSet().take(40))
+        egitimOzet = "$OGREN_HEDEF uyandırma cümlesinden ${egitimKabul.size}'si eşleşti ve ${yeni.size} adet varyasyon listeye eklendi."
+        ogrenSurum++
+    }
+
+    /** Duyulan cümle doğruysa kabul edilir, sıradakine geçilir. */
+    fun egitimDevam() {
+        if (!egitimKesin || egitimMetin.isBlank()) return
+        egitimKabul.add(egitimMetin)
+        egitimIlerle()
+    }
+
+    /** Bu söyleyiş sayılmaz; sıradakine geçilir. */
+    fun egitimGec() = egitimIlerle()
+
+    fun egitimKapat() {
+        egitimAcik = false
+        ogrenKelime = null
+        testModuGuncelle()
+        if (testIcinAcildi && !testAktif) {
+            testIcinAcildi = false
+            mikrofonKapat()
+        }
     }
 
     fun ogrenSifirla(w: String) {
@@ -1356,6 +1396,12 @@ object Motor : DinleyiciGeri {
             testEnMetni = metin + if (Uyandirma.ara(metin, false) != null) "   ✓ uyandırma kelimesi" else ""
         }
         val w = ogrenKelime ?: return
+        if (egitimAcik) {
+            if (egitimOzet != null || egitimKesin) return
+            if (metin.isNotEmpty()) egitimMetin = metin
+            if (kesin && metin.isNotEmpty() && metin.split(" ").size <= 4) egitimKesin = true
+            return
+        }
         if (!kesin) {
             ogrenCanli = "Duyuyorum: $metin"
             return
