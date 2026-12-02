@@ -516,6 +516,76 @@ object Komutlar {
         return null
     }
 
+    // ── WhatsApp: mesaj hazırlama ve rehber kaydı üzerinden arama (yalnızca yapay zeka aracı)
+    private fun whatsappNumara(n: String): String {
+        var d = n.filter { it.isDigit() }
+        if (d.startsWith("00")) d = d.drop(2)
+        else if (d.startsWith("0")) d = "90" + d.drop(1)
+        else if (d.length == 10) d = "90$d"
+        return d
+    }
+
+    private fun whatsappAc(c: Context, uri: Uri): Boolean {
+        for (paket in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                c.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(paket).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) { /* sıradaki paketi dene */ }
+        }
+        return false
+    }
+
+    private fun whatsappAramaKaydi(c: Context, kisiId: Long, goruntulu: Boolean): Uri? {
+        val tur = if (goruntulu) "vnd.android.cursor.item/vnd.com.whatsapp.video.call" else "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
+        return try {
+            c.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID),
+                "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(kisiId.toString(), tur), null
+            )?.use { if (it.moveToFirst()) Uri.parse("content://com.android.contacts/data/${it.getLong(0)}") else null }
+        } catch (e: Exception) { null }
+    }
+
+    fun whatsapp(c: Context, tur: String, isim: String, metin: String, ham: String): KomutSonucu {
+        val ad = "tel_whatsapp"
+        if (ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return KomutSonucu("WhatsApp için rehber izni gerekiyor. Ayarlar → Özellikler ve izinler bölümünden verebilirsin.", ad, ham, "Rehber izni yok",
+                modele = "Rehber izni yok; kullanıcıya izin vermesi gerektiğini söyle.")
+        }
+        val tok = adTokenleri(sade(isim).split(" ").filter { it.isNotEmpty() })
+        if (tok.isEmpty()) return KomutSonucu("Kime yazacağımı ya da kimi arayacağımı anlayamadım.", ad, ham, "İsim yok")
+        val adaylar = rehberOku(c).mapNotNull { skorla(tok, it) }.sortedByDescending { it.puan }
+        val kesinler = adaylar.filter { it.kesin }
+        val secilen = adaylar.filter { it.kesin && it.tam }.let { if (it.size == 1) it[0] else null } ?: if (kesinler.size == 1) kesinler[0] else null
+        if (secilen == null) {
+            val adlar = adaylar.map { it.r.ad }.distinct().take(5).joinToString(", ")
+            val y = if (adaylar.isEmpty()) "Rehberde “${tok.joinToString(" ")}” adına benzeyen kimse bulunamadı."
+            else "Birkaç eşleşme buldum ($adlar). Hangisini kastettiğini tam adıyla söyler misin?"
+            return KomutSonucu(y, ad, ham, if (adaylar.isEmpty()) "Eşleşme yok" else "Belirsiz: $adlar", modele = y)
+        }
+        val kisi = secilen.r
+        val numara = whatsappNumara(kisi.numaralar[0].numara)
+        return when (tur) {
+            "sesli", "goruntulu" -> {
+                val kayit = whatsappAramaKaydi(c, kisi.id, tur == "goruntulu")
+                val tamam = kayit != null && whatsappAc(c, kayit)
+                val tip = if (tur == "goruntulu") "görüntülü" else "sesli"
+                if (tamam) KomutSonucu("${kisi.ad} WhatsApp'tan $tip aranıyor.", ad, ham, "${kisi.ad} · $tip arama")
+                else {
+                    whatsappAc(c, Uri.parse("https://wa.me/$numara"))
+                    val y = "${kisi.ad} için WhatsApp arama kaydı bulunamadı; sohbeti açtım, arama simgesine dokunabilirsin."
+                    KomutSonucu(y, ad, ham, "${kisi.ad} · sohbet açıldı", modele = y)
+                }
+            }
+            else -> {
+                if (metin.isBlank()) return KomutSonucu("Ne yazmamı istediğini anlayamadım.", ad, ham, "Mesaj yok")
+                val tamam = whatsappAc(c, Uri.parse("https://wa.me/$numara?text=${Uri.encode(metin)}"))
+                if (tamam) KomutSonucu("${kisi.ad} için WhatsApp mesajı hazırlandı; göndermek için Gönder'e dokunman yeterli.", ad, ham, "${kisi.ad}: $metin",
+                    modele = "WhatsApp açıldı ve ${kisi.ad} için mesaj hazırlandı; kullanıcı Gönder'e basacak. Mesajı tekrar yazma.")
+                else KomutSonucu("WhatsApp açılamadı. Yüklü olduğundan emin ol.", ad, ham, "WhatsApp yok", modele = "WhatsApp açılamadı.")
+            }
+        }
+    }
+
     // ── Yapay zeka araçları (yapay zeka açıkken)
     fun aracBildirimleri(a: Ayarlar): List<GeminiArac> {
         if (!a.telefonKomutlari || !a.komutYZ) return emptyList()
@@ -548,12 +618,24 @@ object Komutlar {
                     .put("required", org.json.JSONArray().put("isim"))
             )
         )
+        if (a.komutWhatsapp) liste.add(
+            GeminiArac(
+                "telefon_whatsapp",
+                "WhatsApp için: mesaj hazırlama ya da kişiyi WhatsApp'tan arama. Kullanıcı birine WhatsApp'tan mesaj yazmak/göndermek isterse tur='mesaj' ve metin ver; mesaj WhatsApp'ta hazır açılır, kullanıcı Gönder'e basar. WhatsApp'tan sesli ya da görüntülü aramak isterse tur='sesli' veya 'goruntulu' kullan. Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; isim yanlış yazılmış olabilir, en olası ismi yaz.",
+                JSONObject().put("type", "object").put("properties", JSONObject()
+                    .put("tur", JSONObject().put("type", "string").put("enum", org.json.JSONArray(listOf("mesaj", "sesli", "goruntulu"))))
+                    .put("isim", JSONObject().put("type", "string").put("description", "Rehberdeki kişinin adı"))
+                    .put("metin", JSONObject().put("type", "string").put("description", "Yalnızca mesaj için: gönderilecek metin")))
+                    .put("required", org.json.JSONArray().put("tur").put("isim"))
+            )
+        )
         return liste
     }
 
     suspend fun arac(c: Context, ad: String, args: JSONObject, a: Ayarlar, ham: String): KomutSonucu = when (ad) {
         "telefon_fener" -> feneriAyarla(c, args.optString("durum") == "ac", ham)
         "telefon_muzik" -> muzik(c, args.optString("islem").ifBlank { "baslat" }, ham)
+        "telefon_whatsapp" -> whatsapp(c, args.optString("tur").ifBlank { "mesaj" }, args.optString("isim"), args.optString("metin"), ham)
         else -> {
             val tok = sade(args.optString("isim")).split(" ").filter { it.isNotEmpty() }
             val ad2 = adTokenleri(tok)

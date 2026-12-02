@@ -520,6 +520,7 @@ fun islemAdi(s: String): String = when (s) {
     "tel_muzik_durdur" -> "Müzik durduruldu"
     "tel_muzik_sonraki" -> "Sonraki şarkıya geçildi"
     "tel_muzik_sira" -> "Sıradaki şarkılar listelendi"
+    "tel_whatsapp" -> "WhatsApp işlemi"
     "tel_muzik_onceki" -> "Önceki şarkıya dönüldü"
     else -> islemAdiGenel(s)
 }
