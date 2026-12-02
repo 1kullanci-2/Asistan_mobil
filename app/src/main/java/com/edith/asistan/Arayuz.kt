@@ -728,7 +728,11 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
     // Gönderilmemiş yazı sohbet başına taslak olarak saklanır; sohbete dönünce kaldığın yerden devam edersin
     val taslakId = Motor.aktifId ?: ""
     var taslakHazir by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(taslakId) { metin = Motor.ayarlar.taslakOku(taslakId); taslakHazir = taslakId }
+    LaunchedEffect(taslakId) {
+        // Yeni (boş) oturumda taslak yüklenmez; 0.3.51'den kalmış eski kayıt da temizlenir
+        if (taslakId.isEmpty()) Motor.ayarlar.taslakYaz("", "") else metin = Motor.ayarlar.taslakOku(taslakId)
+        taslakHazir = taslakId
+    }
     // Yalnızca başlamış (en az bir mesajı olan) sohbetlerin taslağı saklanır; boş yeni oturumunki saklanmaz
     LaunchedEffect(metin) { if (taslakHazir == taslakId && taslakId.isNotEmpty() && !Motor.dikte) Motor.ayarlar.taslakYaz(taslakId, metin) }
     var onEk by remember { mutableStateOf("") }   // dikte başlarken kutuda olan yazı
