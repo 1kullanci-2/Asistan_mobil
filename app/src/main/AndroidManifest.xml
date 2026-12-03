@@ -56,6 +56,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Yerel model dosyaları indirilirken bildirimde ilerleme gösterir -->
+        <service
+            android:name=".ModelIndirmeServisi"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Varsayılan dijital asistan olarak seçilebilmek için -->
         <service
             android:name=".EdithAsistanServisi"

@@ -24,6 +24,10 @@ class Ayarlar(ctx: Context) {
     private fun bool(k: String, v: Boolean, y: Boolean) = sp.edit().putBoolean(k, y).apply()
     private fun sayi(k: String, v: Float) = sp.getFloat(k, v)
 
+    /** Hugging Face erişim anahtarı (lisans onayı gereken modeller için). */
+    var hfToken: String
+        get() = oku("hf_token")
+        set(v) = yaz("hf_token", v)
     // ── Yapay zeka
     var apiKey: String
         get() = oku("api_key")
