@@ -181,7 +181,7 @@ fun SayfaYerelModel(geri: () -> Unit) {
                     when {
                         var_ -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("✓ İndirildi", color = Yesil, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Dugme("Sil", DugmeTuru.TEHLIKE) { ModelDeposu.dosya(ctx, m.dosya).delete(); yenile++ }
+                            Dugme("Sil", DugmeTuru.TEHLIKE) { YerelMotor.birak(); ModelDeposu.dosya(ctx, m.dosya).delete(); yenile++ }
                         }
                         suruyor -> {
                             val oran = if (durum != null && durum.toplam > 0) durum.indirilen.toFloat() / durum.toplam else 0f
@@ -212,7 +212,7 @@ fun SayfaYerelModel(geri: () -> Unit) {
                         Text(f.name, color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(mb(f.length()), color = SolukKoyu, fontSize = 12.sp)
                     }
-                    Dugme("Sil", DugmeTuru.TEHLIKE) { f.delete(); yenile++ }
+                    Dugme("Sil", DugmeTuru.TEHLIKE) { YerelMotor.birak(); f.delete(); yenile++ }
                 }
             }
         }

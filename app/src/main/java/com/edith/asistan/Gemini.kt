@@ -199,7 +199,9 @@ object Gemini {
         val servis = secim.substringBefore("|")
         val model = secim.substringAfter("|", "")
         try {
-            return if (servis == "gemini") {
+            return if (servis == "yerel") {
+                YerelMotor.sor(model, ayar, ozet, gecmis, mesaj, akis, baslik, ekler)
+            } else if (servis == "gemini") {
                 sorGemini(model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, bildir, baslik, ekler, cagir)
             } else {
                 UcServis.sor(servis, model, ayar, ozet, gecmis, mesaj, ilkMesaj, araclar, akis, baslik, ekler, cagir)

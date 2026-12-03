@@ -37,7 +37,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // Yerel model kütüphanesi daha yeni bir Kotlin ile derlenmiş olabilir
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -56,4 +60,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // Yerel dil modelleri (.litertlm)
+    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
 }

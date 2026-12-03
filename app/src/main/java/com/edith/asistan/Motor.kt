@@ -718,6 +718,7 @@ object Motor : DinleyiciGeri {
     /** Seçili servis/model artık yoksa (anahtar silindi, model kaldırıldı) varsayılana döner. */
     fun gecerliSecim(s: String): String {
         val (servis, model) = s.split("|", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (servis == "yerel") return if (model.isNotBlank() && ModelDeposu.dosya(ctx, model).exists()) s else ayarlar.varsayilanSecim()
         val ok = ayarlar.servisAnahtar(servis).isNotBlank() && model.isNotBlank()
         return if (ok) s else ayarlar.varsayilanSecim()
     }
@@ -922,13 +923,13 @@ object Motor : DinleyiciGeri {
                     val (wt, wm) = bekleyenWa
                     if (wt.isNotEmpty()) Komutlar.secimYaniti(ctx, m, bek) { Komutlar.whatsappKisi(ctx, it, wt, wm, m) } else Komutlar.secimYaniti(ctx, m, bek)
                 } else null)
-                    ?: (if (!(ayarlar.komutYZ && Ag.bagliMi(ctx))) Komutlar.dene(ctx, m, ayarlar) else null)
+                    ?: (if (!(ayarlar.komutYZ && Ag.bagliMi(ctx)) || YerelMotor.yerelMi(secim)) Komutlar.dene(ctx, m, ayarlar) else null)
             }.getOrNull()
             if (ks != null) { telefonKomutu(kayit, ks, sesli); return }
         }
         bekleyenKisiler = emptyList()
         bekleyenWa = Pair("", "")
-        if (!Ag.bagliMi(ctx)) {
+        if (!Ag.bagliMi(ctx) && !YerelMotor.yerelMi(gecerliSecim(kayit.model.ifBlank { secim }))) {
             kuyruga(kayit, listOf(m))
             return
         }

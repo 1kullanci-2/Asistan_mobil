@@ -973,7 +973,7 @@ fun MesajMenusu() {
 
 /** Seçimi ("servis|model") kutuya sığacak kısa bir ada çevirir. */
 private fun kisaModel(secim: String): String {
-    val m = secim.substringAfter("|", "").substringAfterLast("/").removePrefix("gemini-")
+    val m = secim.substringAfter("|", "").substringAfterLast("/").removePrefix("gemini-").removeSuffix(".litertlm")
     return m.ifBlank { "model" }
 }
 
@@ -1018,8 +1018,28 @@ fun ModelPaneli() {
                 Text("Model seç", color = MetinKoyu, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontSize = 20.sp)
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val servisler = Ayarlar.YAPAY_ZEKA_SERVISLER.filter { a.servisAnahtar(it).isNotBlank() }
-                if (servisler.isEmpty()) {
+                val yerelModeller = ModelDeposu.liste(Motor.ctx)
+                if (servisler.isEmpty() && yerelModeller.isEmpty()) {
                     Text("Henüz API anahtarı girilmedi. Ayarlar → Yapay zeka bölümünden bir servis ekle.", color = SolukKoyu, fontSize = 14.sp)
+                }
+                if (yerelModeller.isNotEmpty()) {
+                    Text("Bu telefonda", color = SolukKoyu, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    yerelModeller.forEach { f ->
+                        val deger = "yerel|${f.name}"
+                        val secili = Motor.secim == deger
+                        val s2 = RoundedCornerShape(16.dp)
+                        Row(
+                            Modifier.fillMaxWidth().clip(s2)
+                                .background(if (secili) Vurgu.copy(alpha = 0.16f) else KremAcik)
+                                .border(1.dp, if (secili) Vurgu else KremKoyu, s2)
+                                .clickable { Motor.modelSec(deger) }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(f.name.removeSuffix(".litertlm"), Modifier.weight(1f), color = MetinKoyu, fontSize = 15.sp)
+                            if (secili) Text("✓", color = Vurgu, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
                 servisler.forEach { servis ->
                     Text(Ayarlar.YAPAY_ZEKA_AD[servis] ?: servis, color = SolukKoyu, fontSize = 12.sp, fontWeight = FontWeight.Medium)
