@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AyarlarEkrani(kapat: () -> Unit) {
     var sayfa by remember { mutableStateOf("ana") }
-    val ust = mapOf("ses_gemini" to "ses", "ses_eleven" to "ses") + Ayarlar.YAPAY_ZEKA_SERVISLER.associate { "ai_$it" to "ai" }
+    val ust = mapOf("ses_gemini" to "ses", "ses_eleven" to "ses", "ai_yerel" to "ai") + Ayarlar.YAPAY_ZEKA_SERVISLER.associate { "ai_$it" to "ai" }
     BackHandler { if (sayfa == "ana") kapat() else sayfa = ust[sayfa] ?: "ana" }
     DisposableEffect(Unit) { onDispose { Motor.testiBitir() } }
     val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -33,6 +33,7 @@ fun AyarlarEkrani(kapat: () -> Unit) {
     when (sayfa) {
         "ai" -> SayfaYapayZeka(geri = { sayfa = "ana" }, git = { sayfa = it })
         "ai_gemini", "ai_groq", "ai_mistral", "ai_cerebras" -> SayfaServis(sayfa.removePrefix("ai_")) { sayfa = "ai" }
+        "ai_yerel" -> SayfaYerelModel { sayfa = "ai" }
         "guncelleme" -> SayfaHakkinda { sayfa = "ana" }
         "ses" -> SayfaSes(geri = { sayfa = "ana" }, git = { sayfa = it })
         "ses_gemini" -> SayfaGemini { sayfa = "ses" }

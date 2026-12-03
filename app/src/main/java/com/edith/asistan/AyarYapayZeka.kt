@@ -77,6 +77,10 @@ fun SayfaYapayZeka(geri: () -> Unit, git: (String) -> Unit) {
                 }
             }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            KategoriKarti("ai", "Yerel modeller", "Telefona uygun modeller", Modifier.weight(1f).fillMaxHeight()) { git("ai_yerel") }
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        }
         Text(
             "Her sağlayıcıda istediğin kadar model seçebilirsin. Seçtiklerin sohbet ekranındaki model kutusunda listelenir.",
             Modifier.padding(horizontal = 24.dp), color = SolukKrem, fontSize = 12.sp, lineHeight = 17.sp

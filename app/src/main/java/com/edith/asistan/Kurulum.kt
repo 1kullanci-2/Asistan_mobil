@@ -68,7 +68,7 @@ private val IPUCLARI = listOf(
  * Yeni bir adım eklerken TUMU listesine doğru sıraya ekle; ESKILER'e EKLEME.
  */
 object KurulumAdimlari {
-    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "hitap", "dosya", "bildirim", "asistan", "pil", "anahtar", "model")
+    val TUMU = listOf("hos", "tanitim", "mik", "rehber", "medya", "hitap", "modeltus", "bildirim", "asistan", "pil", "anahtar", "model")
     /** Rehber adımından önce var olan adımlar: eski kurulumu bitirmiş kullanıcılar bunları görmüş sayılır. */
     val ESKILER = setOf("hos", "tanitim", "mik", "bildirim", "asistan", "pil", "anahtar", "model")
 
@@ -141,10 +141,9 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             Text("Mesaj kutusu", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
                             Aciklama("Her şey tek çubukta. Düğmelerin ne yaptığına bir göz at; çubuk burada yalnızca örnektir.")
                             DemoKutu()
-                            Tanitim("1", "arti", "Ekle (+)", "Kamera, fotoğraflar ya da dosya eklersin; birden fazla fotoğraf seçebilir, göndermeden üzerine çizebilirsin.")
-                            Tanitim("2", "model", "Model", "Yazmaya başlayınca “+” düğmesinin yanında belirir; cevabı hangi yapay zekânın vereceğini seçersin. Dinlerken ✕ olur: dinlemeyi iptal eder, söylediklerin silinir, hiçbir şey gönderilmez.")
-                            Tanitim("3", "mik", "Mikrofon (yazıya dök)", "Konuşursun, söylediklerin kutuya yazılır. Hiçbir şey kendiliğinden gönderilmez. Kare düğme dinlemeyi durdurur; yazıyı düzenleyebilir ya da mikrofonla devam edebilirsin. Gönder'e basarsan dinleme biter ve mesaj hemen gider.")
-                            Tanitim("4", "canli", "Canlı konuşma", "Sohbet eder gibi konuşursun; 1–2 saniye sessiz kalınca mesaj kendiliğinden gönderilir. Kare düğme dinlemeyi durdurup mesajı hemen gönderir. “Hey edit” dediğinde de bu mod başlar.")
+                            Tanitim("1", "arti", "Ekle (+)", "Kamera, fotoğraflar ya da dosya eklersin; birden fazla fotoğraf seçebilir, göndermeden üzerine çizebilirsin. Fotoğraflar ve dosyalar sistemin kendi seçicisinden gelir; kamera izni ilk kullanımda sorulur. Dinlerken ✕ olur: dinlemeyi iptal eder, söylediklerin silinir, hiçbir şey gönderilmez.")
+                            Tanitim("2", "mik", "Mikrofon (yazıya dök)", "Konuşursun, söylediklerin kutuya yazılır. Hiçbir şey kendiliğinden gönderilmez. Kare düğme dinlemeyi durdurur; yazıyı düzenleyebilir ya da mikrofonla devam edebilirsin. Gönder'e basarsan dinleme biter ve mesaj hemen gider.")
+                            Tanitim("3", "canli", "Canlı konuşma", "Sohbet eder gibi konuşursun; 1–2 saniye sessiz kalınca mesaj kendiliğinden gönderilir. Kare düğme dinlemeyi durdurup mesajı hemen gönderir. “Hey edit” dediğinde de bu mod başlar.")
                         }
                         "asistan" -> {
                             Simge("panel", Krem, Modifier.size(56.dp))
@@ -184,11 +183,11 @@ fun KurulumEkrani(onIzin: (Array<String>) -> Unit) {
                             Alan(hitap, { hitap = it; Motor.ayarlar.hitap = it }, "Örn. Efendim")
                             Aciklama("Sonradan Ayarlar → Profil ve görünüm bölümünden değiştirebilirsin.")
                         }
-                        "dosya" -> {
-                            Simge("arti", Krem, Modifier.size(56.dp))
-                            Text("Fotoğraf ve dosya paylaşımı", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
-                            Aciklama("Yazı kutusunun solundaki “+” düğmesiyle kamera, fotoğraflar ve dosyalar mesaja eklenebilir. Birden fazla fotoğraf seçebilirsin; ses ve metin dosyaları da gönderilir.")
-                            Aciklama("Fotoğraflar ve dosyalar sistemin kendi seçicisinden gelir, bu yüzden önceden izin gerekmez. Kamera için izin ilk kullanımda sorulur.")
+                        "modeltus" -> {
+                            Simge("model", Krem, Modifier.size(56.dp))
+                            Text("Model düğmesi", color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                            Aciklama("Yazmaya başladığında “+” düğmesinin yanında model düğmesi belirir. Cevabı hangi yapay zekânın vereceğini buradan seçersin; sohbet ortasında da değiştirebilirsin.")
+                            Aciklama("Dinleme ya da canlı konuşma sırasında bu düğme görünmez; yalnızca ✕ kalır.")
                         }
                         "pil" -> {
                             Simge("uyan", Krem, Modifier.size(56.dp))
@@ -270,9 +269,9 @@ private fun DemoKutu() {
     ) {
         Daire("arti", YuzeyAcik, MetinKrem, "1")
         Text("Mesaj yaz…", Modifier.weight(1f).padding(horizontal = 12.dp), color = MetinKoyu.copy(alpha = 0.55f), fontSize = 16.sp)
-        Daire("mik", YuzeyAcik, MetinKrem, "3")
+        Daire("mik", YuzeyAcik, MetinKrem, "2")
         Spacer(Modifier.width(6.dp))
-        Daire("canli", Vurgu, OnVurgu, "4", 22.dp)
+        Daire("canli", Vurgu, OnVurgu, "3", 22.dp)
     }
 }
 
