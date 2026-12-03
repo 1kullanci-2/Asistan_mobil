@@ -258,7 +258,7 @@ fun IpucuPaneli() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(Vurgu), contentAlignment = Alignment.Center) {
-                        Simge(if (dikte) "mik" else "canli", KremAcik, Modifier.size(22.dp))
+                        Simge(if (dikte) "mik" else "canli", OnVurgu, Modifier.size(22.dp))
                     }
                     Text(if (dikte) "Mikrofon" else "Canlı konuşma", color = MetinKoyu, fontFamily = FontFamily.Serif, fontSize = 20.sp)
                 }

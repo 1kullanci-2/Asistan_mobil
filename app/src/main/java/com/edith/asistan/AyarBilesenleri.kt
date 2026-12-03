@@ -102,7 +102,7 @@ fun Anahtarli(baslik: String, aciklama: String?, acik: Boolean, degisti: (Boolea
         Switch(
             checked = acik, onCheckedChange = degisti,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = KremAcik, checkedTrackColor = Vurgu, checkedBorderColor = Vurgu,
+                checkedThumbColor = OnVurgu, checkedTrackColor = Vurgu, checkedBorderColor = Vurgu,
                 uncheckedThumbColor = SolukKoyu, uncheckedTrackColor = KremKoyu, uncheckedBorderColor = SolukKoyu
             )
         )
@@ -185,7 +185,7 @@ fun KategoriKarti(simge: String, baslik: String, alt: String, mod: Modifier, tik
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(Modifier.size(46.dp).clip(CircleShape).background(Visne), contentAlignment = Alignment.Center) {
-            Simge(simge, KremAcik, Modifier.size(24.dp))
+            Simge(simge, OnVurgu, Modifier.size(24.dp))
         }
         Text(baslik, color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         Text(alt, color = SolukKoyu, fontSize = 12.sp, lineHeight = 16.sp)

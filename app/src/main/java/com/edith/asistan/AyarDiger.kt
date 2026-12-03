@@ -422,20 +422,36 @@ fun SayfaProfil(geri: () -> Unit) {
             }
         }
         BolumEtiketi("GÖRÜNÜM")
-        Bolum("Uygulama teması", "Renkler anında değişir. Daha çok tema ileride eklenecek.") {
+        Bolum("Aydınlık / karanlık", "Karanlık kipte zemin koyulaşır, yazılar açılır; renk teman korunur. “Sistem” telefonun ayarını izler.") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("aydinlik" to "Aydınlık", "karanlik" to "Karanlık", "sistem" to "Sistem").forEach { (kod, ad) ->
+                    val secili = Palet.kip == kod
+                    androidx.compose.material3.Surface(
+                        onClick = { Palet.kip = kod; a.gorunum = kod },
+                        modifier = Modifier.weight(1f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = KremAcik,
+                        border = androidx.compose.foundation.BorderStroke(if (secili) 2.dp else 1.dp, if (secili) Vurgu else KremKoyu)
+                    ) {
+                        Text(ad, Modifier.padding(vertical = 14.dp).fillMaxWidth(), color = MetinKoyu, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+        Bolum("Uygulama teması", "Renkler anında değişir.") {
             Palet.TUMU.chunked(3).forEach { satir ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     satir.forEach { p ->
-                        val secili = Palet.aktif.kod == p.kod
+                        val secili = Palet.taban.kod == p.kod
                         androidx.compose.material3.Surface(
-                            onClick = { Palet.aktif = p; a.tema = p.kod },
+                            onClick = { Palet.taban = p; a.tema = p.kod },
                             modifier = Modifier.weight(1f),
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = KremAcik,
                             border = androidx.compose.foundation.BorderStroke(if (secili) 2.dp else 1.dp, if (secili) Vurgu else KremKoyu)
                         ) {
                             Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.visne), contentAlignment = Alignment.Center) {
-                                    Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.krem))
+                                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (Palet.koyuMu()) p.koyu.visne else p.visne), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (Palet.koyuMu()) p.koyu.krem else p.krem))
                                 }
                                 Text(p.ad, color = MetinKoyu, fontSize = 13.sp, fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal)
                             }

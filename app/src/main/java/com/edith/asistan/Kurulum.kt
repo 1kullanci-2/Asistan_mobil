@@ -272,7 +272,7 @@ private fun DemoKutu() {
         Text("Mesaj yaz…", Modifier.weight(1f).padding(horizontal = 12.dp), color = MetinKoyu.copy(alpha = 0.55f), fontSize = 16.sp)
         Daire("mik", YuzeyAcik, MetinKrem, "3")
         Spacer(Modifier.width(6.dp))
-        Daire("canli", Vurgu, KremAcik, "4", 22.dp)
+        Daire("canli", Vurgu, OnVurgu, "4", 22.dp)
     }
 }
 

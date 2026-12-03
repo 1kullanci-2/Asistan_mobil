@@ -198,6 +198,10 @@ class Ayarlar(ctx: Context) {
         set(v) { sp.edit().putString("tema", v).apply() }
     fun taslakOku(id: String): String = oku("taslak_$id")
     fun taslakYaz(id: String, v: String) { sp.edit().apply { if (v.isBlank()) remove("taslak_$id") else putString("taslak_$id", v) }.apply() }
+    /** Görünüm kipi: "aydinlik", "karanlik" ya da "sistem". */
+    var gorunum: String
+        get() = oku("gorunum", "aydinlik")
+        set(v) { sp.edit().putString("gorunum", v).apply() }
     var komutWhatsapp: Boolean
         get() = bool("komut_whatsapp", true)
         set(v) = bool("komut_whatsapp", true, v)

@@ -19,6 +19,18 @@ class Palet(
     val krem: Color, val kremKoyu: Color, val kremAcik: Color,
     val metinKoyu: Color, val metinKrem: Color, val solukKoyu: Color, val solukKrem: Color, val vurgu: Color, val vurguAcik: Color
 ) {
+    /** Karanlık kip: aynı temanın koyu zemin ve açık yazılı hali. */
+    val koyu: Palet by lazy {
+        fun k(c: Color, f: Float) = androidx.compose.ui.graphics.lerp(c, Color.Black, f)
+        fun a(c: Color, f: Float) = androidx.compose.ui.graphics.lerp(c, Color.White, f)
+        Palet(
+            kod, ad,
+            k(visne, 0.78f), k(visne, 0.68f), k(visne, 0.60f), k(visne, 0.45f), k(visne, 0.85f), k(visne, 0.66f),
+            a(metinKoyu, 0.03f), a(metinKoyu, 0.18f), a(metinKoyu, 0.09f),
+            krem, metinKrem, a(solukKoyu, 0.30f), solukKrem, a(vurgu, 0.22f), vurguAcik
+        )
+    }
+
     companion object {
         val GUL = Palet(
             "gul", "Gül kurusu",
@@ -56,10 +68,34 @@ class Palet(
             Color(0xFFEEF0F3), Color(0xFFDDE1E7), Color(0xFFF7F8FA), Color(0xFF1E222B), Color(0xFFF4F6F8), Color(0xFF6B7482), Color(0xFFD5DAE2),
             Color(0xFF3C5A8A), Color(0xFFCFE3C0)
         )
-        val TUMU = listOf(GUL, OKYANUS, ORMAN, KEHRIBAR, MOR, KOMUR)
+        private fun ac(c: Color, f: Float) = androidx.compose.ui.graphics.lerp(c, Color.White, f)
+        private fun kr(c: Color, f: Float) = androidx.compose.ui.graphics.lerp(c, Color.Black, f)
+
+        /** Tek bir ana renkten tüm tonları türetir. */
+        private fun uret(kod: String, ad: String, t: Color) = Palet(
+            kod, ad,
+            t, ac(t, 0.09f), ac(t, 0.17f), ac(t, 0.23f), kr(t, 0.2f), ac(t, 0.05f),
+            ac(t, 0.89f), ac(t, 0.78f), ac(t, 0.95f), kr(t, 0.68f), ac(t, 0.96f), kr(t, 0.12f), ac(t, 0.82f),
+            kr(t, 0.22f), Color(0xFFD3E3C4)
+        )
+        val KIRAZ = uret("kiraz", "Kiraz", Color(0xFFB0485A))
+        val TURKUAZ = uret("turkuaz", "Turkuaz", Color(0xFF3E8E8B))
+        val SEFTALI = uret("seftali", "Şeftali", Color(0xFFC9775A))
+        val INDIGO = uret("indigo", "İndigo", Color(0xFF5560A8))
+        val ZEYTIN = uret("zeytin", "Zeytin", Color(0xFF7B8450))
+        val KUM = uret("kum", "Kum taşı", Color(0xFF8F8470))
+
+        val TUMU = listOf(GUL, OKYANUS, ORMAN, KEHRIBAR, MOR, KOMUR, KIRAZ, TURKUAZ, SEFTALI, INDIGO, ZEYTIN, KUM)
         fun bul(kod: String) = TUMU.firstOrNull { it.kod == kod } ?: GUL
-        /** Şu an uygulanan tema; değişince renkleri okuyan her şey yeniden çizilir. */
-        var aktif by androidx.compose.runtime.mutableStateOf(GUL)
+
+        /** Seçili temanın taban (aydınlık) hali ve görünüm kipi: "aydinlik", "karanlik" ya da "sistem". */
+        var taban by androidx.compose.runtime.mutableStateOf(GUL)
+        var kip by androidx.compose.runtime.mutableStateOf("aydinlik")
+        var sistemKoyu by androidx.compose.runtime.mutableStateOf(false)
+        fun koyuMu() = kip == "karanlik" || (kip == "sistem" && sistemKoyu)
+
+        /** Şu an uygulanan tema; seçimler ve kip değişince renkleri okuyan her şey yeniden çizilir. */
+        val aktif: Palet get() = if (koyuMu()) taban.koyu else taban
     }
 }
 
@@ -76,6 +112,8 @@ val MetinKoyu: Color get() = Palet.aktif.metinKoyu
 val MetinKrem: Color get() = Palet.aktif.metinKrem
 val SolukKoyu: Color get() = Palet.aktif.solukKoyu
 val SolukKrem: Color get() = Palet.aktif.solukKrem
+/** Vurgu rengi üstündeki simge ve yazılar (her kipte açık renk). */
+val OnVurgu = Color(0xFFFFF8FA)
 val Vurgu: Color get() = Palet.aktif.vurgu
 val VurguAcik: Color get() = Palet.aktif.vurguAcik
 val Yesil = Color(0xFF3F8F5F)
@@ -85,10 +123,11 @@ val HataAcik = Color(0xFFFFE3DC)
 
 @Composable
 fun EdithTema(icerik: @Composable () -> Unit) {
-    remember { runCatching { Palet.aktif = Palet.bul(Motor.ayarlar.tema) }; 0 }
+    remember { runCatching { Palet.taban = Palet.bul(Motor.ayarlar.tema); Palet.kip = Motor.ayarlar.gorunum }; 0 }
+    Palet.sistemKoyu = androidx.compose.foundation.isSystemInDarkTheme()
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Vurgu, onPrimary = KremAcik, background = Visne, surface = Krem,
+            primary = Vurgu, onPrimary = OnVurgu, background = Visne, surface = Krem,
             onSurface = MetinKoyu, onBackground = MetinKrem, surfaceVariant = KremKoyu, outline = KremKoyu
         ),
         shapes = androidx.compose.material3.Shapes(

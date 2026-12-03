@@ -141,7 +141,7 @@ fun EkPaneli() {
 private fun EkSecenek(simge: String, ad: String, mod: Modifier, tikla: () -> Unit) {
     Surface(onClick = tikla, modifier = mod, shape = RoundedCornerShape(20.dp), color = KremAcik, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
         Column(Modifier.padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(Vurgu), contentAlignment = Alignment.Center) { Simge(simge, KremAcik, Modifier.size(24.dp)) }
+            Box(Modifier.size(48.dp).clip(CircleShape).background(Vurgu), contentAlignment = Alignment.Center) { Simge(simge, OnVurgu, Modifier.size(24.dp)) }
             Text(ad, color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
@@ -179,7 +179,7 @@ fun EkSeridi() {
                     Modifier.align(Alignment.TopEnd).size(22.dp).clip(CircleShape).background(MetinKoyu.copy(alpha = 0.8f))
                         .clickable { Motor.ekler.remove(e) },
                     contentAlignment = Alignment.Center
-                ) { Simge("kapat", KremAcik, Modifier.size(11.dp)) }
+                ) { Simge("kapat", OnVurgu, Modifier.size(11.dp)) }
             }
         }
     }
@@ -212,7 +212,7 @@ fun EkGosterimi(ekler: List<Ek>) {
                 }
                 if (resimler.size > 4) Text(
                     "+${resimler.size - 4}", Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(MetinKoyu.copy(alpha = 0.75f)).padding(horizontal = 9.dp, vertical = 4.dp),
-                    color = KremAcik, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                    color = OnVurgu, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -263,8 +263,14 @@ fun EkGoruntuleyici() {
 
 /** Yazı kutusunun solundaki "+" düğmesi. */
 @Composable
-fun ArtiDugmesi(modifier: Modifier = Modifier) {
-    Yuvarlak(modifier.size(42.dp), YuzeyAcik, { Motor.ekPaneli = true }, YuzeyKenar) { Simge("arti", MetinKoyu, Modifier.size(22.dp)) }
+fun ArtiDugmesi(modifier: Modifier = Modifier, dinliyor: Boolean = false, iptal: () -> Unit = {}) {
+    // Dinleme sırasında "+" 45° dönerek ✕ olur; dokununca dinlemeyi iptal eder
+    val aci by androidx.compose.animation.core.animateFloatAsState(
+        if (dinliyor) 45f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 300f), label = "arti-aci"
+    )
+    Yuvarlak(modifier.size(42.dp), YuzeyAcik, { if (dinliyor) iptal() else Motor.ekPaneli = true }, YuzeyKenar) {
+        Simge("arti", MetinKoyu, Modifier.size(22.dp).graphicsLayer { rotationZ = aci })
+    }
 }
 
 private class Cizgi(val renk: Color, val noktalar: List<androidx.compose.ui.geometry.Offset>)
@@ -341,7 +347,7 @@ fun EkCizim(e: Ek, bitti: (Ek?) -> Unit) {
                         bitti(if (cizgiler.isEmpty()) null else yeni)
                     }
                 }.padding(horizontal = 16.dp, vertical = 10.dp),
-                color = KremAcik, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                color = OnVurgu, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
             )
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {

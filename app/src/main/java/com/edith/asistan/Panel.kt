@@ -329,7 +329,7 @@ fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
                             else if (metin.isNotBlank()) { Motor.gonder(metin, sesli = false); metin = "" }
                         },
                     contentAlignment = Alignment.Center
-                ) { Simge(if (bekliyor) "durdur" else "gonder", KremAcik, Modifier.size(if (bekliyor) 18.dp else 22.dp)) }
+                ) { Simge(if (bekliyor) "durdur" else "gonder", OnVurgu, Modifier.size(if (bekliyor) 18.dp else 22.dp)) }
             }
         }
     }

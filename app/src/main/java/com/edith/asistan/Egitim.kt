@@ -58,7 +58,7 @@ fun EgitimEkrani() {
             Spacer(Modifier.weight(1f))
             Text(
                 if (Motor.egitimMetin.isBlank()) "Dinliyorum…" else "“${Motor.egitimMetin}”",
-                color = if (Motor.egitimKesin) KremAcik else SolukKrem, fontSize = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                color = if (Motor.egitimKesin) OnVurgu else SolukKrem, fontSize = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
             Spacer(Modifier.weight(1f))

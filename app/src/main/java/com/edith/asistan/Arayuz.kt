@@ -455,7 +455,7 @@ fun SesDugmesi(okuyor: Boolean, tikla: () -> Unit) {
             targetState = okuyor,
             transitionSpec = { (fadeIn(tween(140)) + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut(tween(100)) + scaleOut(targetScale = 0.6f)) },
             label = "ses"
-        ) { o -> Simge(if (o) "duraklat" else "hoparlor", if (o) KremAcik else SolukKrem, Modifier.size(if (o) 18.dp else 21.dp)) }
+        ) { o -> Simge(if (o) "duraklat" else "hoparlor", if (o) OnVurgu else SolukKrem, Modifier.size(if (o) 18.dp else 21.dp)) }
     }
 }
 
@@ -566,7 +566,7 @@ fun SarkiKarti(s: Sarki) {
         }
     }
     val sekil = RoundedCornerShape(16.dp)
-    androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = KremAcik, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
     Row(
         Modifier.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -595,7 +595,7 @@ fun SiraKartlari(liste: List<SiraSarki>) {
                     runCatching { android.graphics.BitmapFactory.decodeFile(s.kapak) }.getOrNull()
                 }
             }
-            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = KremAcik, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
                         val b = kapak
@@ -606,7 +606,7 @@ fun SiraKartlari(liste: List<SiraSarki>) {
                         Text(s.baslik, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         if (s.sanatci.isNotBlank()) Text(s.sanatci, color = SolukKoyu, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    Yuvarlak(Modifier.size(42.dp), Vurgu, { Motor.siraCal(s) }) { Simge("oynat", KremAcik, Modifier.size(20.dp)) }
+                    Yuvarlak(Modifier.size(42.dp), Vurgu, { Motor.siraCal(s) }) { Simge("oynat", OnVurgu, Modifier.size(20.dp)) }
                 }
             }
         }
@@ -625,7 +625,7 @@ fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") 
                 }
             }
             val sekil = RoundedCornerShape(16.dp)
-            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth(), shape = sekil, color = KremAcik, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)) {
             Row(
                 Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -641,7 +641,7 @@ fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") 
                     Text(k.ad, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara + (if (waTur.isNotEmpty()) " · WhatsApp" else ""), color = SolukKoyu, fontSize = 12.sp)
                 }
-                Yuvarlak(Modifier.size(42.dp), Vurgu, { if (waTur.isNotEmpty()) Motor.whatsappKart(k, waTur, waMetin) else Motor.kisiAra(k) }) { Simge(if (waTur == "mesaj") "gonder" else "telefon", KremAcik, Modifier.size(20.dp)) }
+                Yuvarlak(Modifier.size(42.dp), Vurgu, { if (waTur.isNotEmpty()) Motor.whatsappKart(k, waTur, waMetin) else Motor.kisiAra(k) }) { Simge(if (waTur == "mesaj") "gonder" else "telefon", OnVurgu, Modifier.size(20.dp)) }
             }
             }
         }
@@ -679,7 +679,7 @@ fun IslemPaneli() {
                         var acik by remember(liste) { mutableStateOf(false) }
                         androidx.compose.material3.Surface(
                             onClick = { acik = !acik }, enabled = buDetay.isNotEmpty(), modifier = Modifier.fillMaxWidth().animateContentSize(),
-                            shape = k, color = Color.White, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)
+                            shape = k, color = KremAcik, border = androidx.compose.foundation.BorderStroke(1.dp, KremKoyu)
                         ) {
                         Column(
                             Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -792,7 +792,7 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
                     targetState = dikte,
                     transitionSpec = { (fadeIn(tween(160)) + scaleIn(initialScale = 0.5f)) togetherWith (fadeOut(tween(100)) + scaleOut(targetScale = 0.5f)) },
                     label = "sol-ikon"
-                ) { d -> Simge(if (d) "durdur" else "mik", if (d) KremAcik else MetinKrem, Modifier.size(if (d) 16.dp else 21.dp)) }
+                ) { d -> Simge(if (d) "durdur" else "mik", if (d) OnVurgu else MetinKrem, Modifier.size(if (d) 16.dp else 21.dp)) }
             }
             Spacer(Modifier.width(aralik.coerceAtLeast(0.dp)))
         }
@@ -823,7 +823,7 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
                 targetState = sag,
                 transitionSpec = { (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut(tween(120)) + scaleOut(targetScale = 0.6f)) },
                 label = "sag-ikon"
-            ) { d -> Simge(when (d) { 2 -> "durdur"; 1 -> "gonder"; else -> "canli" }, KremAcik, Modifier.size(if (d == 2) 16.dp else 22.dp)) }
+            ) { d -> Simge(when (d) { 2 -> "durdur"; 1 -> "gonder"; else -> "canli" }, OnVurgu, Modifier.size(if (d == 2) 16.dp else 22.dp)) }
         }
     }
 
@@ -874,15 +874,15 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
             )
             // Hücre bölünmesi gibi: model düğmesi "+" düğmesinin altından yana doğru çıkar, yazı bitince geri girer
             val bolun by androidx.compose.animation.core.animateFloatAsState(
-                if (genis) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = 260f), label = "bolun"
+                if (genis && !dinliyor) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = 260f), label = "bolun"
             )
             Box(Modifier.align(if (genis) Alignment.BottomStart else Alignment.CenterStart).width(42.dp + 50.dp * bolun).height(42.dp)) {
                 if (bolun > 0.01f) Box(
                     Modifier.offset(x = (50.dp * bolun)).graphicsLayer {
                         alpha = bolun.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * bolun.coerceIn(0f, 1f); scaleY = 0.5f + 0.5f * bolun.coerceIn(0f, 1f)
                     }
-                ) { ModelDugmesi(dinliyor) { sesiIptalEt() } }
-                ArtiDugmesi()
+                ) { ModelDugmesi(false) {} }
+                ArtiDugmesi(dinliyor = dinliyor, iptal = { sesiIptalEt() })
             }
             if (genis) {
                 Box(
@@ -953,7 +953,7 @@ fun MesajMenusu() {
                 fun Satir(simge: String, yazi: String, renk: Color, tikla: () -> Unit) {
                     val k = RoundedCornerShape(16.dp)
                     Row(
-                        Modifier.fillMaxWidth().clip(k).background(Color.White).border(1.dp, KremKoyu, k)
+                        Modifier.fillMaxWidth().clip(k).background(KremAcik).border(1.dp, KremKoyu, k)
                             .clickable { Motor.mesajMenusu = -1; tikla() }.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1031,7 +1031,7 @@ fun ModelPaneli() {
                         val s2 = RoundedCornerShape(16.dp)
                         Row(
                             Modifier.fillMaxWidth().clip(s2)
-                                .background(if (secili) Vurgu.copy(alpha = 0.16f) else Color.White)
+                                .background(if (secili) Vurgu.copy(alpha = 0.16f) else KremAcik)
                                 .border(1.dp, if (secili) Vurgu else KremKoyu, s2)
                                 .clickable { Motor.modelSec(deger) }
                                 .padding(horizontal = 14.dp, vertical = 13.dp),

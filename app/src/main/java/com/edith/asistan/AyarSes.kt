@@ -53,7 +53,7 @@ private val PALET = listOf(
     Color(0xFFD9B8A8) to MetinKoyu,
     Color(0xFF8E3A4C) to MetinKrem,
     KremKoyu to MetinKoyu,
-    Color(0xFFA64B5C) to KremAcik,
+    Color(0xFFA64B5C) to OnVurgu,
     Color(0xFF6B2336) to MetinKrem,
     Color(0xFFC98A93) to MetinKoyu
 )
@@ -69,7 +69,7 @@ fun SesKarti(ad: String, tarif: String, secili: Boolean, caliyor: Boolean, tikla
     val sekil = RoundedCornerShape(24.dp)
     Column(
         Modifier.width(152.dp).height(180.dp).clip(sekil).background(zemin)
-            .border(if (secili) 3.dp else 0.dp, if (secili) KremAcik else Color.Transparent, sekil)
+            .border(if (secili) 3.dp else 0.dp, if (secili) OnVurgu else Color.Transparent, sekil)
             .clickable(onClick = tikla).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -176,7 +176,7 @@ fun SayfaSes(geri: () -> Unit, git: (String) -> Unit) {
                         androidx.compose.material3.Switch(
                             checked = aktif, onCheckedChange = { aktif = it; a.motorAktif(m, it) },
                             colors = androidx.compose.material3.SwitchDefaults.colors(
-                                checkedThumbColor = KremAcik, checkedTrackColor = Vurgu, checkedBorderColor = Vurgu,
+                                checkedThumbColor = OnVurgu, checkedTrackColor = Vurgu, checkedBorderColor = Vurgu,
                                 uncheckedThumbColor = SolukKoyu, uncheckedTrackColor = KremKoyu, uncheckedBorderColor = SolukKoyu
                             )
                         )
@@ -355,7 +355,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ElevenModeller() {
                 val s = secili == m.id
                 Column(
                     Modifier.width(210.dp).height(170.dp).clip(sekil).background(if (s) Krem else VisneAcik)
-                        .border(if (s) 3.dp else 0.dp, if (s) KremAcik else Color.Transparent, sekil)
+                        .border(if (s) 3.dp else 0.dp, if (s) OnVurgu else Color.Transparent, sekil)
                         .clickable { secili = m.id; a.elevenModel = m.id }.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
