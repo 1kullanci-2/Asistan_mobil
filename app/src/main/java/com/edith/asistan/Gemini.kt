@@ -27,7 +27,9 @@ data class Mesaj(
     val kisiler: List<Kisi> = emptyList(),
     val sarki: Sarki? = null,
     val sira: List<SiraSarki> = emptyList(),
-    val ekler: List<Ek> = emptyList()
+    val ekler: List<Ek> = emptyList(),
+    val waTur: String = "",
+    val waMetin: String = ""
 )
 
 /** Web aramasının sonucu: modele giden özet metin ve kullanıcıya gösterilecek kaynaklar. */

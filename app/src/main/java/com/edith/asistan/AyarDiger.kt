@@ -276,6 +276,7 @@ fun SayfaPanel(geri: () -> Unit) {
     var kYZ by remember { mutableStateOf(a.komutYZ) }
     var kSira by remember { mutableStateOf(a.komutSira) }
     var kWa by remember { mutableStateOf(a.komutWhatsapp) }
+    var kWaAra by remember { mutableStateOf(a.komutWhatsappArama) }
     val izinIste = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
     ) { Motor.izinYenile() }
@@ -295,7 +296,8 @@ fun SayfaPanel(geri: () -> Unit) {
                 Anahtarli("Sonraki şarkı", null, kSonraki) { kSonraki = it; a.komutSonraki = it }
                 Anahtarli("Önceki şarkı", null, kOnceki) { kOnceki = it; a.komutOnceki = it }
                 Anahtarli("Sıradaki şarkıları listele", null, kSira) { kSira = it; a.komutSira = it }
-                Anahtarli("WhatsApp mesajı hazırla ve ara", "Yalnızca yapay zeka açıkken; mesajı hazır açar, Gönder'e sen basarsın", kWa) { kWa = it; a.komutWhatsapp = it }
+                Anahtarli("WhatsApp mesajı hazırla", "Yalnızca yapay zeka açıkken; mesajı hazır açar, Gönder'e sen basarsın", kWa) { kWa = it; a.komutWhatsapp = it }
+                Anahtarli("WhatsApp'tan sesli / görüntülü ara", "Yalnızca yapay zeka açıkken; kişiyi WhatsApp üzerinden arar", kWaAra) { kWaAra = it; a.komutWhatsappArama = it }
                 Anahtarli(
                     "Kesin eşleşmede otomatik ara",
                     "Rehberde söylenen isimle tek bir kişi ve tek numara kesin eşleşirse arama hemen başlar. Kapalıysa ya da eşleşme belirsizse kartlar gösterilir, sen seçersin.",
@@ -314,7 +316,7 @@ fun SayfaPanel(geri: () -> Unit) {
                 a.komutBaslat = true; kBaslat = true; a.komutDurdur = true; kDurdur = true
                 a.komutSonraki = true; kSonraki = true; a.komutOnceki = true; kOnceki = true
                 a.komutSira = true; kSira = true
-                a.komutWhatsapp = true; kWa = true
+                a.komutWhatsapp = true; kWa = true; a.komutWhatsappArama = true; kWaAra = true
                 a.komutYZ = true; kYZ = true
             }
         }

@@ -201,6 +201,9 @@ class Ayarlar(ctx: Context) {
     var komutWhatsapp: Boolean
         get() = bool("komut_whatsapp", true)
         set(v) = bool("komut_whatsapp", true, v)
+    var komutWhatsappArama: Boolean
+        get() = bool("komut_whatsapp_arama", true)
+        set(v) = bool("komut_whatsapp_arama", true, v)
     var komutSira: Boolean
         get() = bool("komut_sira", true)
         set(v) = bool("komut_sira", true, v)

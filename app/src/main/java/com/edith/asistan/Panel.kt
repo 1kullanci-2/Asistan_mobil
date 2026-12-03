@@ -112,6 +112,7 @@ object Panel {
     private val ana = Handler(Looper.getMainLooper())
     @Volatile var zorla = false
     @Volatile var kendimAcildi = false
+    @Volatile var denemeModu = false   // ayarlardaki deneme: uygulama öndeyken oturum penceresi görünmeyebilir, ekran üstü katmanı kullan
 
     fun guncelle() {
         val gerek = (Motor.faz != Faz.BOS || Motor.kapatSorusu) && (zorla || (Motor.ayarlar.panelGoster && !Motor.onde))
@@ -128,7 +129,7 @@ object Panel {
         Motor.panelYazi = false
         Motor.panelCevap = false
         val servis = EdithAsistanServisi.instance
-        if (servis != null && Motor.asistanMi()) {
+        if (!denemeModu && servis != null && Motor.asistanMi()) {
             try {
                 kendimAcildi = true
                 servis.showSession(Bundle(), 0)
@@ -137,7 +138,10 @@ object Panel {
                 kendimAcildi = false
             }
         }
-        if (!OverlayHost.goster(Motor.ctx)) Motor.panelGorunur = false
+        if (!OverlayHost.goster(Motor.ctx)) {
+            Motor.panelGorunur = false
+            ana.post { android.widget.Toast.makeText(Motor.ctx, "Panel için “diğer uygulamaların üstünde göster” izni gerekiyor (Ayarlar → Özellikler ve izinler).", android.widget.Toast.LENGTH_LONG).show() }
+        }
     }
 
     fun gizle() {
@@ -154,10 +158,12 @@ object Panel {
     fun dene() {
         if (Motor.faz != Faz.BOS) return
         zorla = true
+        denemeModu = true
         Motor.canli = "Panel böyle görünür…"
         Motor.fazAyarla(Faz.KOMUT)
         ana.postDelayed({
             zorla = false
+            denemeModu = false
             Motor.canli = ""
             Motor.fazAyarla(Faz.BOS)
         }, 4000)

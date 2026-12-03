@@ -482,7 +482,7 @@ fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Uni
             SesDugmesi(okuyor, onSes)
         }
         AsistanMetni(m.metin)
-        if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler)
+        if (m.kisiler.isNotEmpty()) KisiKartlari(m.kisiler, m.waTur, m.waMetin)
         m.sarki?.let { SarkiKarti(it) }
         if (m.sira.isNotEmpty()) SiraKartlari(m.sira)
         m.ekler.filter { it.tur == "uretilen" }.forEach { DosyaSatiri(it) }
@@ -615,7 +615,7 @@ fun SiraKartlari(liste: List<SiraSarki>) {
 
 /** Rehberden bulunan kişiler: resim (varsa), ad, numara ve "Ara" düğmesi; her kartın yanında seçim numarası. */
 @Composable
-fun KisiKartlari(kisiler: List<Kisi>) {
+fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") {
     val baglam = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         kisiler.forEachIndexed { i, k ->
@@ -639,9 +639,9 @@ fun KisiKartlari(kisiler: List<Kisi>) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(k.ad, color = MetinKoyu, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara, color = SolukKoyu, fontSize = 12.sp)
+                    Text((if (k.etiket.isNotBlank()) k.etiket + " · " else "") + k.numara + (if (waTur.isNotEmpty()) " · WhatsApp" else ""), color = SolukKoyu, fontSize = 12.sp)
                 }
-                Yuvarlak(Modifier.size(42.dp), Vurgu, { Motor.kisiAra(k) }) { Simge("telefon", KremAcik, Modifier.size(20.dp)) }
+                Yuvarlak(Modifier.size(42.dp), Vurgu, { if (waTur.isNotEmpty()) Motor.whatsappKart(k, waTur, waMetin) else Motor.kisiAra(k) }) { Simge(if (waTur == "mesaj") "gonder" else "telefon", KremAcik, Modifier.size(20.dp)) }
             }
             }
         }

@@ -63,6 +63,7 @@ object Motor : DinleyiciGeri {
     var canliDetayId by mutableStateOf("")
     var islemDetayId by mutableStateOf("")       // İşlemler panelinde gösterilen mesajın ayrıntı kimliği
     var islemSohbetId by mutableStateOf("")
+    var bekleyenWa by mutableStateOf(Pair("", ""))   // bekleyen kartlar WhatsApp içinse (tür, metin)
     var bekleyenKisiler by mutableStateOf<List<Kisi>>(emptyList())   // kart olarak gösterilen, seçim bekleyen kişiler
     var canliIslemler by mutableStateOf<List<String>>(emptyList())   // bu cevapta şimdiye kadar çalışan işlemler
     var islemEtiket by mutableStateOf("")    // şu an çalışan işlemin adı; boşsa "İşlemler" görünür
@@ -648,7 +649,8 @@ object Motor : DinleyiciGeri {
         val detayId = UUID.randomUUID().toString().take(10)
         IslemDetay.ekle(detayId, Detay(ks.islemAd, ks.girdi, ks.sonuc))
         bekleyenKisiler = ks.kisiler
-        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler, sarki = ks.sarki, sira = ks.sira))
+        bekleyenWa = Pair(ks.waTur, ks.waMetin)
+        ekle(kayit, Mesaj(false, ks.cevap, listOf(ks.islemAd), detayId = detayId, kisiler = ks.kisiler, sarki = ks.sarki, sira = ks.sira, waTur = ks.waTur, waMetin = ks.waMetin))
         detayiKaydet(kayit, detayId, true)
         if (aktif === kayit) { akanMetin = ""; adim = ""; fazAyarla(Faz.BOS) }
         if (sesli && mikAcik && ks.kisiler.isNotEmpty()) dinleyici?.takipIste()
@@ -659,6 +661,15 @@ object Motor : DinleyiciGeri {
         val kayit = aktif ?: return
         val ks = runCatching { Komutlar.aramayiBaslat(ctx, k, "(kart)") }.getOrElse {
             KomutSonucu("Arama başlatılamadı.", "tel_ara", "(kart)", it.message ?: "Hata")
+        }
+        telefonKomutu(kayit, KomutSonucu(ks.cevap, ks.islemAd, ks.girdi, ks.sonuc), false)
+    }
+
+    /** WhatsApp kartındaki düğme: seçilen kişiye WhatsApp işlemini yapar. */
+    fun whatsappKart(k: Kisi, tur: String, metin: String) {
+        val kayit = aktif ?: return
+        val ks = runCatching { Komutlar.whatsappKisi(ctx, k, tur, metin, "(kart)") }.getOrElse {
+            KomutSonucu("WhatsApp açılamadı.", "tel_whatsapp", "(kart)", it.message ?: "Hata")
         }
         telefonKomutu(kayit, KomutSonucu(ks.cevap, ks.islemAd, ks.girdi, ks.sonuc), false)
     }
@@ -907,12 +918,16 @@ object Motor : DinleyiciGeri {
             // Kartlardan seçim yanıtları (1, ikinci, evet, hayır, isim) her zaman yerelde işlenir; diğer komutlar yapay zeka kapalıysa ya da internet yoksa
             val bek = bekleyenKisiler
             val ks = runCatching {
-                (if (bek.isNotEmpty()) Komutlar.secimYaniti(ctx, m, bek) else null)
+                (if (bek.isNotEmpty()) {
+                    val (wt, wm) = bekleyenWa
+                    if (wt.isNotEmpty()) Komutlar.secimYaniti(ctx, m, bek) { Komutlar.whatsappKisi(ctx, it, wt, wm, m) } else Komutlar.secimYaniti(ctx, m, bek)
+                } else null)
                     ?: (if (!(ayarlar.komutYZ && Ag.bagliMi(ctx))) Komutlar.dene(ctx, m, ayarlar) else null)
             }.getOrNull()
             if (ks != null) { telefonKomutu(kayit, ks, sesli); return }
         }
         bekleyenKisiler = emptyList()
+        bekleyenWa = Pair("", "")
         if (!Ag.bagliMi(ctx)) {
             kuyruga(kayit, listOf(m))
             return
@@ -972,6 +987,7 @@ object Motor : DinleyiciGeri {
             val kullanilan = linkedSetOf<String>()
             val detayId = UUID.randomUUID().toString().take(10)
             var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
+            var kartWa = Pair("", "")
             var siraKartlari: List<SiraSarki> = emptyList()
             val uretilen = ArrayList<Ek>()
             var sarkiKarti: Sarki? = null           // müzik komutunun gösterdiği şarkı kartı
@@ -1106,7 +1122,7 @@ object Motor : DinleyiciGeri {
                                         val ks = Komutlar.arac(ctx, ad, args, ayarlar, m)
                                         islemBasla(ks.islemAd, ks.cevap)
                                         IslemDetay.ekle(detayId, Detay(ks.islemAd, args.toString(), ks.sonuc))
-                                        if (ks.kisiler.isNotEmpty()) kartlar = ks.kisiler
+                                        if (ks.kisiler.isNotEmpty()) { kartlar = ks.kisiler; kartWa = Pair(ks.waTur, ks.waMetin) }
                                         if (ks.sarki != null) sarkiKarti = ks.sarki
                                         if (ks.sira.isNotEmpty()) siraKartlari = ks.sira
                                         return@cagir ks.modele.ifBlank { ks.cevap }
@@ -1149,8 +1165,8 @@ object Motor : DinleyiciGeri {
                         soru = cevap.soru
                         sonCevap = cevap.metin
                         bitti = true
-                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList()))
-                        if (kartlar.isNotEmpty()) bekleyenKisiler = kartlar
+                        ekle(kayit, Mesaj(false, cevap.metin, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList(), waTur = kartWa.first, waMetin = kartWa.second))
+                        if (kartlar.isNotEmpty()) { bekleyenKisiler = kartlar; bekleyenWa = kartWa }
                         detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         kismi.remove(kayit.id)
                         if (aktif === kayit) akanMetin = ""
@@ -1170,7 +1186,7 @@ object Motor : DinleyiciGeri {
                         val h = UygulamaLog.kullaniciMesaji(e)
                         if (aktif === kayit) hata = h else ekle(kayit, Mesaj(false, h, not = true))
                         if (yarim.isNotEmpty()) {
-                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList()))
+                            ekle(kayit, Mesaj(false, yarim, kullanilan.toList(), detayId = if (kullanilan.isEmpty()) "" else detayId, kisiler = kartlar, sarki = sarkiKarti, sira = siraKartlari, ekler = uretilen.toList(), waTur = kartWa.first, waMetin = kartWa.second))
                             detayiKaydet(kayit, detayId, kullanilan.isNotEmpty())
                         }
                     }

@@ -42,7 +42,10 @@ class KomutSonucu(
     /** Bekleme gerektiren işlemler (müzik) için: sonucu sonradan üretir. */
     val sonradan: (suspend () -> KomutSonucu)? = null,
     val sarki: Sarki? = null,
-    val sira: List<SiraSarki> = emptyList()
+    val sira: List<SiraSarki> = emptyList(),
+    /** WhatsApp kartları için: işlem türü (mesaj/sesli/goruntulu) ve mesaj metni; doluysa kart düğmesi WhatsApp'a gider. */
+    val waTur: String = "",
+    val waMetin: String = ""
 )
 
 /**
@@ -411,6 +414,26 @@ object Komutlar {
     private val unvanlar = listOf("abi", "abla", "amca", "dayi", "teyze", "hala", "kardes", "usta", "hoca", "bey", "hanim", "efendi")
     private fun unvanMi(q: String) = unvanlar.any { q.startsWith(it) }
 
+    private val benimlikler = listOf(
+        "annem", "babam", "ablam", "abim", "agabeyim", "kardesim", "dayim", "teyzem", "halam", "amcam", "kizim", "oglum", "esim", "karim", "kocam"
+    )
+    private val benimEkleri = setOf("i", "u", "e", "a", "ye", "ya", "de", "da", "den", "dan", "yi", "yu")
+
+    /** "annemi", "anneme", "babamı" gibi söylenişten "annem" biçimini çıkarır; benzeri yoksa null. */
+    private fun benimlik(tok: List<String>): String? {
+        for (t in tok) for (b in benimlikler) {
+            if (t == b || (t.startsWith(b) && t.length - b.length <= 3 && t.drop(b.length) in benimEkleri)) return b
+        }
+        return null
+    }
+
+    /** Rehberde yalnızca "Annem" (ya da "Annem 2") adıyla kayıtlı kişiyi bulur; "Fatih'in annesi" gibi başkasının yakını sayılmaz. */
+    private fun benimBul(c: Context, tok: List<String>): RKisi? {
+        val b = benimlik(tok) ?: return null
+        val l = rehberOku(c).filter { it.tok.firstOrNull() == b && it.tok.drop(1).all { x -> x.all(Char::isDigit) } }
+        return l.singleOrNull()
+    }
+
     private fun skorla(sorgu: List<String>, r: RKisi): Skor? {
         val kalan = r.tok.toMutableList()
         var toplam = 0.0
@@ -448,7 +471,8 @@ object Komutlar {
             return KomutSonucu(y, "tel_kisi_ara", ham, "Rehber izni yok", modele = "Rehber izni yok; kullanıcıya izin vermesi gerektiğini söyle.")
         }
         val sorgu = ad.joinToString(" ")
-        val adaylar = rehberOku(c).mapNotNull { skorla(ad, it) }.sortedByDescending { it.puan }
+        val benim = benimBul(c, ad)
+        val adaylar = if (benim != null) listOf(Skor(benim, 1.0, true, true)) else rehberOku(c).mapNotNull { skorla(ad, it) }.sortedByDescending { it.puan }
         if (adaylar.isEmpty()) {
             return KomutSonucu("Rehberde “$sorgu” adına benzeyen kimse bulunamadı.", "tel_kisi_ara", ham, "Eşleşme yok",
                 modele = "Rehberde “$sorgu” adına benzeyen kimse yok.")
@@ -486,11 +510,11 @@ object Komutlar {
     private val hayir = setOf("hayir", "vazgec", "iptal", "yok", "aramasin", "bosver", "istemiyorum", "yanlis", "degil", "hayir")
     private val evet = setOf("evet", "ara", "tamam", "olur", "aransin", "arayabilirsin", "he", "hee", "aynen", "evet ara", "lutfen", "arasin", "dogru", "ok")
 
-    fun secimYaniti(c: Context, ham: String, bekleyen: List<Kisi>): KomutSonucu? {
+    fun secimYaniti(c: Context, ham: String, bekleyen: List<Kisi>, eylem: (Kisi) -> KomutSonucu = { aramayiBaslat(c, it, ham) }): KomutSonucu? {
         val tok = sade(ham).split(" ").filter { it.isNotEmpty() }
         if (tok.isEmpty() || tok.size > 6) return null
         if (tok.size <= 3 && tok.any { it in hayir }) return KomutSonucu("Tamam, aramıyorum.", "tel_kisi_ara", ham, "Vazgeçildi")
-        if (bekleyen.size == 1 && tok.size <= 3 && tok.all { it in evet }) return aramayiBaslat(c, bekleyen[0], ham)
+        if (bekleyen.size == 1 && tok.size <= 3 && tok.all { it in evet }) return eylem(bekleyen[0])
         if (tok.size <= 3) {
             var n = 0
             var ok = true
@@ -499,7 +523,7 @@ object Komutlar {
                 if (s != null && n == 0) { n = s; continue }
                 if (t !in secimDolgu) { ok = false; break }
             }
-            if (ok && n > 0) bekleyen.getOrNull(n - 1)?.let { return aramayiBaslat(c, it, ham) }
+            if (ok && n > 0) bekleyen.getOrNull(n - 1)?.let { return eylem(it) }
         }
         // Sesle tam isim söylendi: bekleyen kartlardan yalnızca biri çok iyi eşleşiyorsa onu ara
         val ad = adTokenleri(tok).filter { it !in secimDolgu }
@@ -510,7 +534,7 @@ object Komutlar {
             val en = puanlar.firstOrNull()
             if (en != null && en.second >= 0.9 && (puanlar.size == 1 || en.second - puanlar[1].second >= 0.08)) {
                 val numaralar = bekleyen.filter { it.kisiId == en.first.kisiId }
-                if (numaralar.size == 1) return aramayiBaslat(c, numaralar[0], ham)
+                if (numaralar.size == 1) return eylem(numaralar[0])
             }
         }
         return null
@@ -545,28 +569,13 @@ object Komutlar {
         } catch (e: Exception) { null }
     }
 
-    fun whatsapp(c: Context, tur: String, isim: String, metin: String, ham: String): KomutSonucu {
+    /** Seçilmiş kişi için WhatsApp işlemini yapar (kart düğmesi, seçim yanıtı ve doğrudan eşleşme bunu kullanır). */
+    fun whatsappKisi(c: Context, kisi: Kisi, tur: String, metin: String, ham: String): KomutSonucu {
         val ad = "tel_whatsapp"
-        if (ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return KomutSonucu("WhatsApp için rehber izni gerekiyor. Ayarlar → Özellikler ve izinler bölümünden verebilirsin.", ad, ham, "Rehber izni yok",
-                modele = "Rehber izni yok; kullanıcıya izin vermesi gerektiğini söyle.")
-        }
-        val tok = adTokenleri(sade(isim).split(" ").filter { it.isNotEmpty() })
-        if (tok.isEmpty()) return KomutSonucu("Kime yazacağımı ya da kimi arayacağımı anlayamadım.", ad, ham, "İsim yok")
-        val adaylar = rehberOku(c).mapNotNull { skorla(tok, it) }.sortedByDescending { it.puan }
-        val kesinler = adaylar.filter { it.kesin }
-        val secilen = adaylar.filter { it.kesin && it.tam }.let { if (it.size == 1) it[0] else null } ?: if (kesinler.size == 1) kesinler[0] else null
-        if (secilen == null) {
-            val adlar = adaylar.map { it.r.ad }.distinct().take(5).joinToString(", ")
-            val y = if (adaylar.isEmpty()) "Rehberde “${tok.joinToString(" ")}” adına benzeyen kimse bulunamadı."
-            else "Birkaç eşleşme buldum ($adlar). Hangisini kastettiğini tam adıyla söyler misin?"
-            return KomutSonucu(y, ad, ham, if (adaylar.isEmpty()) "Eşleşme yok" else "Belirsiz: $adlar", modele = y)
-        }
-        val kisi = secilen.r
-        val numara = whatsappNumara(kisi.numaralar[0].numara)
+        val numara = whatsappNumara(kisi.numara)
         return when (tur) {
             "sesli", "goruntulu" -> {
-                val kayit = whatsappAramaKaydi(c, kisi.id, tur == "goruntulu")
+                val kayit = whatsappAramaKaydi(c, kisi.kisiId, tur == "goruntulu")
                 val tamam = kayit != null && whatsappAc(c, kayit)
                 val tip = if (tur == "goruntulu") "görüntülü" else "sesli"
                 if (tamam) KomutSonucu("${kisi.ad} WhatsApp'tan $tip aranıyor.", ad, ham, "${kisi.ad} · $tip arama")
@@ -584,6 +593,33 @@ object Komutlar {
                 else KomutSonucu("WhatsApp açılamadı. Yüklü olduğundan emin ol.", ad, ham, "WhatsApp yok", modele = "WhatsApp açılamadı.")
             }
         }
+    }
+
+    fun whatsapp(c: Context, tur: String, isim: String, metin: String, ham: String): KomutSonucu {
+        val ad = "tel_whatsapp"
+        if (ContextCompat.checkSelfPermission(c, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return KomutSonucu("WhatsApp için rehber izni gerekiyor. Ayarlar → Özellikler ve izinler bölümünden verebilirsin.", ad, ham, "Rehber izni yok",
+                modele = "Rehber izni yok; kullanıcıya izin vermesi gerektiğini söyle.")
+        }
+        val tok = adTokenleri(sade(isim).split(" ").filter { it.isNotEmpty() })
+        if (tok.isEmpty()) return KomutSonucu("Kime yazacağımı ya da kimi arayacağımı anlayamadım.", ad, ham, "İsim yok")
+        val benim = benimBul(c, tok)
+        val adaylar = if (benim != null) listOf(Skor(benim, 1.0, true, true)) else rehberOku(c).mapNotNull { skorla(tok, it) }.sortedByDescending { it.puan }
+        if (adaylar.isEmpty()) {
+            val y = "Rehberde “${tok.joinToString(" ")}” adına benzeyen kimse bulunamadı."
+            return KomutSonucu(y, ad, ham, "Eşleşme yok", modele = y)
+        }
+        val kesinler = adaylar.filter { it.kesin }
+        val secilen: Skor? = adaylar.filter { it.kesin && it.tam }.let { if (it.size == 1) it[0] else null } ?: if (kesinler.size == 1) kesinler[0] else null
+        if (secilen != null && secilen.r.numaralar.size == 1) return whatsappKisi(c, secilen.r.numaralar[0], tur, metin, ham)
+        val kartlar = (if (secilen != null) secilen.r.numaralar else adaylar.flatMap { it.r.numaralar }).take(6)
+        val adlar = kartlar.map { it.ad }.distinct().joinToString(", ")
+        val islem = when (tur) { "sesli" -> "WhatsApp'tan aramak"; "goruntulu" -> "WhatsApp'tan görüntülü aramak"; else -> "WhatsApp mesajı göndermek" }
+        val cevap = if (kartlar.size == 1) "${kartlar[0].ad} bulundu. $islem için kartta düğmeye dokun."
+        else "Birkaç eşleşme buldum. $islem istediğin kişiyi seç: simgeye dokun ya da “1”, “ikinci” gibi söyle."
+        return KomutSonucu(cevap, ad, ham, "${kartlar.size} eşleşme: $adlar", kartlar,
+            modele = "Kartlar kullanıcıya gösterildi (${kartlar.size} eşleşme: $adlar). WhatsApp işlemini kendin yapma; kullanıcıya kısaca hangisini seçeceğini sor.",
+            waTur = tur, waMetin = metin)
     }
 
     // ── Yapay zeka araçları (yapay zeka açıkken)
@@ -613,17 +649,17 @@ object Komutlar {
         if (a.komutAra) liste.add(
             GeminiArac(
                 "telefon_kisi_ara",
-                "Rehberdeki bir kişiyi telefonla arar. Kullanıcı birini aramak isterse MUTLAKA bu aracı çağır. Kullanıcının sesi yazıya çevrildiği için isim yanlış yazılmış olabilir (ör. Esat yerine Esadlı); sen en olası ismi yaz, eşleştirmeyi araç yapar. Tek bir kesin eşleşme varsa arar, belirsizse kullanıcıya kartlar gösterir.",
+                "Rehberdeki bir kişiyi telefonla arar. Kullanıcı birini aramak isterse MUTLAKA bu aracı çağır. İsmi kullanıcının söylediği gibi yaz: 'annemi' dediyse 'annem' yaz, eki atıp 'anne' yapma. Kullanıcının sesi yazıya çevrildiği için isim yanlış yazılmış olabilir (ör. Esat yerine Esadlı); sen en olası ismi yaz, eşleştirmeyi araç yapar. Tek bir kesin eşleşme varsa arar, belirsizse kullanıcıya kartlar gösterir.",
                 JSONObject().put("type", "object").put("properties", JSONObject().put("isim", JSONObject().put("type", "string").put("description", "Aranacak kişinin adı")))
                     .put("required", org.json.JSONArray().put("isim"))
             )
         )
-        if (a.komutWhatsapp) liste.add(
+        if (a.komutWhatsapp || a.komutWhatsappArama) liste.add(
             GeminiArac(
                 "telefon_whatsapp",
-                "WhatsApp için: mesaj hazırlama ya da kişiyi WhatsApp'tan arama. Kullanıcı birine WhatsApp'tan mesaj yazmak/göndermek isterse tur='mesaj' ve metin ver; mesaj WhatsApp'ta hazır açılır, kullanıcı Gönder'e basar. WhatsApp'tan sesli ya da görüntülü aramak isterse tur='sesli' veya 'goruntulu' kullan. Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; isim yanlış yazılmış olabilir, en olası ismi yaz.",
+                "WhatsApp için: mesaj hazırlama ya da kişiyi WhatsApp'tan arama. İsmi kullanıcının söylediği gibi yaz: 'annemi' dediyse 'annem' yaz, eki atıp 'anne' yapma. ${if (a.komutWhatsapp) "Kullanıcı birine WhatsApp'tan mesaj yazmak/göndermek isterse tur='mesaj' ve metin ver; mesaj WhatsApp'ta hazır açılır, kullanıcı Gönder'e basar. " else ""}${if (a.komutWhatsappArama) "WhatsApp'tan sesli ya da görüntülü aramak isterse tur='sesli' veya 'goruntulu' kullan. " else ""} Kullanıcı bunlardan birini isterse MUTLAKA bu aracı çağır; isim yanlış yazılmış olabilir, en olası ismi yaz.",
                 JSONObject().put("type", "object").put("properties", JSONObject()
-                    .put("tur", JSONObject().put("type", "string").put("enum", org.json.JSONArray(listOf("mesaj", "sesli", "goruntulu"))))
+                    .put("tur", JSONObject().put("type", "string").put("enum", org.json.JSONArray(listOfNotNull(if (a.komutWhatsapp) "mesaj" else null, if (a.komutWhatsappArama) "sesli" else null, if (a.komutWhatsappArama) "goruntulu" else null))))
                     .put("isim", JSONObject().put("type", "string").put("description", "Rehberdeki kişinin adı"))
                     .put("metin", JSONObject().put("type", "string").put("description", "Yalnızca mesaj için: gönderilecek metin")))
                     .put("required", org.json.JSONArray().put("tur").put("isim"))
