@@ -52,6 +52,14 @@ class YerelModel(
 
 object YerelKatalog {
     val TUMU = listOf(
+        YerelModel("Qwen 3.5 · 0,8 milyar", "Çok küçük ve hızlı; kısa sohbetler ve basit işler için.", 0.96f, 3f, listOf("Sohbet"),
+            "litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_int8.litertlm", false),
+        YerelModel("Qwen 3.5 · 0,8 milyar · Fotoğraf", "Küçük model; fotoğrafı da anlar.", 1.3f, 4f, listOf("Sohbet", "Fotoğraf"),
+            "litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B-VL_int8.litertlm", false),
+        YerelModel("Qwen 3.5 · 2 milyar", "Daha tutarlı cevaplar; orta seviye telefonlar için.", 1.97f, 5f, listOf("Sohbet"),
+            "litert-community/Qwen3.5-2B", "Qwen3.5-2B_int8.litertlm", false),
+        YerelModel("Qwen 3.5 · 2 milyar · Fotoğraf", "Orta seviye model; fotoğrafı da anlar.", 3.15f, 6f, listOf("Sohbet", "Fotoğraf"),
+            "litert-community/Qwen3.5-2B", "Qwen3.5-2B-VL_int8.litertlm", false),
         YerelModel("Gemma 3 · 1 milyar", "Küçük ve hızlı; eski telefonlar için iyi bir başlangıç.", 0.53f, 3f, listOf("Sohbet"),
             "litert-community/Gemma3-1B-IT", "gemma3-1b-it-int4.litertlm", true),
         YerelModel("Gemma 4 · E2B", "Daha tutarlı cevaplar; güçlü orta seviye telefonlar için.", 2.6f, 6f, listOf("Sohbet", "Fotoğraf"),
@@ -69,7 +77,7 @@ object YerelKatalog {
 
     /** Telefona uygun ilk birkaç öneri: uygun olanların en yetenekli (en büyük) olanları; hiç yoksa en küçükler. */
     fun onerilen(d: CihazBilgisi): List<YerelModel> {
-        val uygun = TUMU.filter { uygunluk(it, d) == 0 }.sortedByDescending { it.boyutGb }.take(4)
+        val uygun = TUMU.filter { uygunluk(it, d) == 0 }.sortedByDescending { it.boyutGb }.take(5)
         return if (uygun.isNotEmpty()) uygun else TUMU.sortedBy { it.boyutGb }.take(2)
     }
 }
@@ -124,6 +132,23 @@ fun SayfaYerelModel(geri: () -> Unit) {
                 }
             }
         }
+        Bolum("Başka kaynak", "Hugging Face'teki bir .litertlm dosyasının bağlantısını yapıştırarak indir ya da telefondaki bir dosyayı içe aktar.") {
+            Alan(adres, { adres = it }, "https://huggingface.co/…/model.litertlm")
+            Dugme("Bağlantıdan indir", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) {
+                val u = ModelIndirici.duzelt(adres)
+                val ad = u.substringBefore("?").substringAfterLast("/")
+                when {
+                    !u.startsWith("https://") -> ileti = "Geçerli bir https bağlantısı yapıştır."
+                    !ad.endsWith(".litertlm") -> ileti = "Bağlantı bir .litertlm dosyasına gitmeli."
+                    etkin != null -> ileti = "Önce sürmekte olan indirme bitmeli."
+                    else -> { ileti = null; adres = ""; ModelIndirici.baslat(ctx, Indirme(ad, u, ad)) }
+                }
+            }
+            Dugme(if (aktarirken) "İçe aktarılıyor…" else "Dosyadan içe aktar", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
+                if (!aktarirken) dosyaSec.launch(arrayOf("*/*"))
+            }
+            ileti?.let { Text(it, color = SolukKoyu, fontSize = 13.sp, lineHeight = 18.sp) }
+        }
         val liste = if (hepsi) YerelKatalog.TUMU else YerelKatalog.onerilen(d)
         Bolum(
             if (hepsi) "Tüm modeller" else "Bu telefona önerilenler",
@@ -145,7 +170,14 @@ fun SayfaYerelModel(geri: () -> Unit) {
                     val etiket = when (u) { 0 -> "Bu telefonda rahat çalışır"; 1 -> "Bu telefonda yavaş olabilir"; else -> "Bu telefon için ağır" } +
                         if (yer) " · boş yer az olabilir" else ""
                     Text(etiket, color = if (u == 0 && !yer) Yesil else if (u == 2) Hata else Vurgu, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    if (m.kisitli) Text("Lisans onayı ve Hugging Face erişim anahtarı gerekir (aşağıda).", color = SolukKoyu, fontSize = 12.sp)
+                    if (m.kisitli && !var_) {
+                        Text("Bu model için Hugging Face'te lisansı kabul etmen ve bir erişim anahtarı girmen gerekir.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
+                        Alan(token, { token = it; a.hfToken = it.trim() }, "Erişim anahtarı (hf_…)", gizli = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text("1 · Lisansı kabul et", Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/${m.repo}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp), color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("2 · Anahtar al", Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/settings/tokens")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp), color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
                     when {
                         var_ -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("✓ İndirildi", color = Yesil, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -172,31 +204,6 @@ fun SayfaYerelModel(geri: () -> Unit) {
             }
             Dugme(if (hepsi) "Yalnızca önerilenleri göster" else "Daha fazla göster", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { hepsi = !hepsi }
             if (!Motor.izinBildirim && Build.VERSION.SDK_INT >= 33) Text("İndirme ilerlemesini bildirimde görmek için bildirim iznini ver (Ayarlar → Özellikler ve izinler).", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
-        }
-        Bolum("Kendi modelin", "Hugging Face'teki bir .litertlm dosyasının bağlantısını yapıştırarak indir ya da telefondaki bir dosyayı içe aktar.") {
-            Alan(adres, { adres = it }, "https://huggingface.co/…/model.litertlm")
-            Dugme("Bağlantıdan indir", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) {
-                val u = ModelIndirici.duzelt(adres)
-                val ad = u.substringBefore("?").substringAfterLast("/")
-                when {
-                    !u.startsWith("https://") -> ileti = "Geçerli bir https bağlantısı yapıştır."
-                    !ad.endsWith(".litertlm") -> ileti = "Bağlantı bir .litertlm dosyasına gitmeli."
-                    etkin != null -> ileti = "Önce sürmekte olan indirme bitmeli."
-                    else -> { ileti = null; adres = ""; ModelIndirici.baslat(ctx, Indirme(ad, u, ad)) }
-                }
-            }
-            Dugme(if (aktarirken) "İçe aktarılıyor…" else "Dosyadan içe aktar", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
-                if (!aktarirken) dosyaSec.launch(arrayOf("*/*"))
-            }
-            ileti?.let { Text(it, color = SolukKoyu, fontSize = 13.sp, lineHeight = 18.sp) }
-        }
-        Bolum("Hugging Face erişim anahtarı", "Yalnızca lisans onayı isteyen modeller (ör. Gemma 3) için gerekir. Önce modelin Hugging Face sayfasında lisansı kabul et, sonra okuma yetkili bir anahtar oluşturup buraya yapıştır. Anahtar yalnızca bu telefonda saklanır.") {
-            Alan(token, { token = it; a.hfToken = it.trim() }, "hf_…", gizli = true)
-            Text(
-                "Anahtarı nereden alırım?",
-                Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/settings/tokens")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp),
-                color = Vurgu, fontSize = 14.sp, fontWeight = FontWeight.Medium
-            )
         }
         if (indirilenler.isNotEmpty()) Bolum("İndirilen modeller", "Bu telefonda kayıtlı model dosyaları.") {
             indirilenler.forEach { f ->
