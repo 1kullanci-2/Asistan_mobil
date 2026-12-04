@@ -246,6 +246,11 @@ class Ayarlar(ctx: Context) {
         get() = bool("panel_goster", true)
         set(v) = bool("panel_goster", true, v)
 
+    /** Varsayılan Asistan panelinin açılış girişi: "sesli" ya da "metin". */
+    var panelGiris: String
+        get() = oku("panel_giris", "sesli")
+        set(v) { sp.edit().putString("panel_giris", v).apply() }
+
     // ── Bağlantılar (MCP)
     var mcpSilmeOnayi: Boolean
         get() = bool("mcp_silme_onayi", true)

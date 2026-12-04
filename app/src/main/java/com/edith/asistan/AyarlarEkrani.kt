@@ -62,7 +62,7 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
             ),
             listOf(
                 Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
-                Triple("panel", "Özellikler ve izinler", "Telefon komutları, sürekli dinleme, izinler")
+                Triple("panel", "Özellikler ve izinler", "Telefon komutları, sesli uyandırma, izinler")
             ),
         )
         val hedef = mapOf("kullanici" to "profil", "ai" to "ai", "ses" to "ses", "uyan" to "uyan", "baglanti" to "bag", "panel" to "panel", "bilgi" to "guncelleme")

@@ -1,5 +1,6 @@
 package com.edith.asistan
 
+import androidx.compose.ui.input.pointer.pointerInput
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Bundle
@@ -123,6 +124,14 @@ object Panel {
         }
     }
 
+    /** Panel açılırken seçilen varsayılan girişe göre sesli dinleme ya da yazı kutusu ile başlar. */
+    fun girisSec() {
+        if (Motor.ayarlar.panelGiris == "metin") {
+            Motor.panelYazi = true
+            Motor.dinlemeyiIptal()
+        } else Motor.panelYazi = false
+    }
+
     fun goster() {
         if (Motor.panelGorunur) return
         Motor.panelGorunur = true
@@ -138,7 +147,8 @@ object Panel {
                 kendimAcildi = false
             }
         }
-        if (!OverlayHost.goster(Motor.ctx)) {
+        if (OverlayHost.goster(Motor.ctx)) girisSec()
+        else {
             Motor.panelGorunur = false
             ana.post { android.widget.Toast.makeText(Motor.ctx, "Panel için “diğer uygulamaların üstünde göster” izni gerekiyor (Ayarlar → Özellikler ve izinler).", android.widget.Toast.LENGTH_LONG).show() }
         }
@@ -177,7 +187,6 @@ object OverlayHost {
     fun goster(c: Context): Boolean {
         if (!Settings.canDrawOverlays(c)) return false
         if (gorunum != null) return true
-        Motor.panelYazi = false
         return try {
             val wm = c.getSystemService(WindowManager::class.java)
             val s = GorunumSahibi()
@@ -247,11 +256,22 @@ fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
         // Güncel cevap kartı: dalganın üstünde; yalnızca şu anki cevap görünür
         val cevap = if (Motor.akanMetin.isNotBlank()) Motor.akanMetin
         else if (Motor.faz != Faz.ISLE) Motor.mesajlar.lastOrNull { !it.kullanici && !it.not }?.metin.orEmpty() else ""
-        if (Motor.panelCevap && (Motor.faz == Faz.ISLE || cevap.isNotBlank())) {
+        val sonMesaj = Motor.mesajlar.lastOrNull { !it.kullanici && !it.not }
+        val kartVar = Motor.faz != Faz.ISLE && sonMesaj != null && (sonMesaj.kisiler.isNotEmpty() || sonMesaj.sarki != null)
+        if (Motor.panelCevap && (Motor.faz == Faz.ISLE || cevap.isNotBlank() || kartVar)) {
             val ks = RoundedCornerShape(26.dp)
+            var surukle by remember { mutableStateOf(0f) }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(ks).background(Krem)
                     .border(1.dp, KremKoyu, ks)
+                    // Kartı yukarı kaydırınca uygulama bu sohbette açılır
+                    .pointerInput(Unit) {
+                        androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                            onDragStart = { surukle = 0f },
+                            onDragEnd = { if (surukle < -90f) { Motor.uygulamayiAc(); Motor.panelKapat(); Panel.gizle() } },
+                            onDragCancel = { surukle = 0f }
+                        ) { _, d -> surukle += d }
+                    }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .animateContentSize(tween(180))
                     .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 14.dp)
@@ -272,6 +292,13 @@ fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
                 if (cevap.isNotBlank()) {
                     Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                         Text(cevap, color = MetinKoyu, fontFamily = FontFamily.Serif, fontSize = 16.sp, lineHeight = 24.sp)
+                    }
+                }
+                if (kartVar && sonMesaj != null) {
+                    Column(Modifier.padding(top = 8.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (sonMesaj.kisiler.isNotEmpty()) KisiKartlari(sonMesaj.kisiler, sonMesaj.waTur, sonMesaj.waMetin)
+                        sonMesaj.sarki?.let { SarkiKarti(it) }
+                        if (sonMesaj.sira.isNotEmpty()) Text("Sıradakileri görmek için kartı yukarı kaydır.", color = SolukKoyu, fontSize = 12.sp)
                     }
                 }
             }

@@ -211,6 +211,33 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 p.lineTo(17.5f * u, 11.5f * u)
                 drawPath(p, renk, style = Stroke(width = 2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
+            "web" -> { // küre
+                drawCircle(renk, 8f * u, Offset(12f * u, 12f * u), style = kalem)
+                drawLine(renk, Offset(4f * u, 12f * u), Offset(20f * u, 12f * u), 1.5f * u, StrokeCap.Round)
+                drawOval(renk, Offset(8.2f * u, 4f * u), androidx.compose.ui.geometry.Size(7.6f * u, 16f * u), style = Stroke(width = 1.5f * u))
+            }
+            "fener" -> { // el feneri
+                val f = Path()
+                f.moveTo(8f * u, 3.5f * u); f.lineTo(16f * u, 3.5f * u); f.lineTo(15f * u, 8f * u); f.lineTo(9f * u, 8f * u); f.close()
+                drawPath(f, renk, style = kalem)
+                drawRoundRect(renk, Offset(9f * u, 8f * u), androidx.compose.ui.geometry.Size(6f * u, 12.5f * u), androidx.compose.ui.geometry.CornerRadius(2f * u), style = kalem)
+                drawLine(renk, Offset(12f * u, 11.5f * u), Offset(12f * u, 14f * u), 1.9f * u, StrokeCap.Round)
+            }
+            "kare" -> drawRoundRect(renk, Offset(7f * u, 7f * u), androidx.compose.ui.geometry.Size(10f * u, 10f * u), androidx.compose.ui.geometry.CornerRadius(1.6f * u))
+            "ucgen" -> {
+                val t = Path()
+                t.moveTo(8f * u, 5.5f * u); t.lineTo(18.5f * u, 12f * u); t.lineTo(8f * u, 18.5f * u); t.close()
+                drawPath(t, renk)
+            }
+            "carpi" -> {
+                drawLine(renk, Offset(6.5f * u, 6.5f * u), Offset(17.5f * u, 17.5f * u), 2f * u, StrokeCap.Round)
+                drawLine(renk, Offset(17.5f * u, 6.5f * u), Offset(6.5f * u, 17.5f * u), 2f * u, StrokeCap.Round)
+            }
+            "anahtar" -> {
+                drawCircle(renk, 3.6f * u, Offset(8f * u, 15.5f * u), style = kalem)
+                drawLine(renk, Offset(10.6f * u, 12.9f * u), Offset(19f * u, 4.5f * u), 1.9f * u, StrokeCap.Round)
+                drawLine(renk, Offset(15.8f * u, 7.7f * u), Offset(18.2f * u, 10.1f * u), 1.9f * u, StrokeCap.Round)
+            }
             "yeni_sohbet" -> { // konuşma balonu, ortasında artı
                 val p = Path()
                 p.moveTo(6.5f * u, 4.5f * u); p.lineTo(17.5f * u, 4.5f * u)

@@ -85,6 +85,7 @@ class EdithOturum(baglam: Context) : VoiceInteractionSession(baglam) {
         } else {
             Motor.asistanAcildi()           // kullanıcı sistem kısayoluyla çağırdı
         }
+        Panel.girisSec()
     }
 
     override fun onHide() {

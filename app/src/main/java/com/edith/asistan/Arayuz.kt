@@ -403,7 +403,7 @@ fun Sohbet(mod: Modifier) {
         if (akan) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId)
+                    if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId, Motor.islemSimgesi)
                     Spacer(Modifier.weight(1f))
                     val okuyor = Motor.faz == Faz.KONUS && Motor.okunanMesaj < 0
                     SesDugmesi(okuyor) { if (okuyor) Motor.sesDuraklat() }
@@ -412,7 +412,7 @@ fun Sohbet(mod: Modifier) {
             }
         } else if (Motor.faz == Faz.ISLE) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId)
+                if (Motor.canliIslemler.isNotEmpty()) AracSatiri(Motor.canliIslemler, Motor.islemEtiket, Motor.canliDetayId, Motor.islemSimgesi)
                 Dusunuyor()
             }
         }
@@ -491,7 +491,7 @@ fun AsistanMesaji(m: Mesaj, okuyor: Boolean, onSes: () -> Unit, tikla: () -> Uni
 
 /** "İşlemler ⌄" satırı: dokununca kullanılan işlemler alttan açılan bir panelde listelenir. */
 @Composable
-fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "") {
+fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "", simge: String = "") {
     Row(
         Modifier.clip(RoundedCornerShape(10.dp)).clickable {
             Motor.islemDetayId = detayId
@@ -500,12 +500,28 @@ fun AracSatiri(araclar: List<String>, etiket: String = "", detayId: String = "")
         }.padding(vertical = 4.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (etiket.isNotBlank()) {
+            Simge(islemSimge(simge), SolukKrem, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
         Text(etiket.ifBlank { "İşlemler" }, color = SolukKrem, fontSize = 13.sp)
         Spacer(Modifier.width(6.dp))
         Box(Modifier.size(20.dp).clip(CircleShape).background(SolukKrem.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Simge("ok_asagi", SolukKrem, Modifier.size(12.dp))
         }
     }
+}
+
+/** İşlem türüne uygun simge adı. */
+fun islemSimge(ad: String): String = when {
+    ad == "web_ara" -> "web"
+    ad == "dosya_olustur" -> "dosya"
+    ad.startsWith("tel_fener") -> "fener"
+    ad == "tel_kisi_ara" -> "kullanici"
+    ad == "tel_ara" -> "telefon"
+    ad.startsWith("tel_muzik") -> "nota"
+    ad == "tel_whatsapp" -> "gonder"
+    else -> "ayar"
 }
 
 fun islemAdi(s: String): String = when (s) {
@@ -673,9 +689,11 @@ fun IslemPaneli() {
             ) {
                 Text("İşlemler", color = MetinKoyu, fontFamily = FontFamily.Serif, fontSize = 20.sp)
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (liste ?: emptyList()).forEach { ad ->
+                    // Her işlem kendi kartında: aynı türden kaç tane olursa olsun hepsi ayrı listelenir
+                    (liste ?: emptyList()).withIndex().toList().forEach { (sira, ad) ->
                         val k = RoundedCornerShape(16.dp)
-                        val buDetay = detaylar.filter { it.ad == ad }
+                        val kacinci = (liste ?: emptyList()).take(sira + 1).count { it == ad }
+                        val buDetay = detaylar.filter { it.ad == ad }.drop(kacinci - 1).take(1)
                         var acik by remember(liste) { mutableStateOf(false) }
                         androidx.compose.material3.Surface(
                             onClick = { acik = !acik }, enabled = buDetay.isNotEmpty(), modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -686,7 +704,7 @@ fun IslemPaneli() {
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(Vurgu))
+                                Simge(islemSimge(ad), Vurgu, Modifier.size(20.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Text(islemAdi(ad), Modifier.weight(1f), color = MetinKoyu, fontSize = 15.sp)
                                 if (buDetay.isNotEmpty()) {

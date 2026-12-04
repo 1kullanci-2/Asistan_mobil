@@ -122,9 +122,9 @@ object Guncelleme {
         }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("E.D.I.T.H. güncellemesi")
-            .setDescription("Yeni APK indiriliyor…")
+            .setDescription("Yeni sürüm indiriliyor…")
             .setMimeType("application/vnd.android.package-archive")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "edith-guncelleme.apk")

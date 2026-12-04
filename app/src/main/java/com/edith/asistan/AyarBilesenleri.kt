@@ -45,13 +45,14 @@ enum class DugmeTuru { BIRINCIL, IKINCIL, TEHLIKE }
 
 /** Ayar sayfalarının ortak çerçevesi: geri oku, başlık ve kayan içerik. */
 @Composable
-fun SayfaCerceve(baslik: String, geri: () -> Unit, icerik: @Composable ColumnScope.() -> Unit) {
+fun SayfaCerceve(baslik: String, geri: () -> Unit, sag: (@Composable () -> Unit)? = null, icerik: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Visne).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(46.dp).clip(CircleShape).clickable(onClick = geri), contentAlignment = Alignment.Center) {
                 Simge("geri", MetinKrem, Modifier.size(24.dp))
             }
-            Text(baslik, Modifier.padding(start = 4.dp), color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 26.sp)
+            Text(baslik, Modifier.padding(start = 4.dp).weight(1f), color = MetinKrem, fontFamily = FontFamily.Serif, fontSize = 26.sp)
+            sag?.invoke()
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),

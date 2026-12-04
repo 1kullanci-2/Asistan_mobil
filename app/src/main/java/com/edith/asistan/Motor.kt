@@ -66,6 +66,7 @@ object Motor : DinleyiciGeri {
     var bekleyenWa by mutableStateOf(Pair("", ""))   // bekleyen kartlar WhatsApp içinse (tür, metin)
     var bekleyenKisiler by mutableStateOf<List<Kisi>>(emptyList())   // kart olarak gösterilen, seçim bekleyen kişiler
     var canliIslemler by mutableStateOf<List<String>>(emptyList())   // bu cevapta şimdiye kadar çalışan işlemler
+    var islemSimgesi by mutableStateOf("")   // şu an çalışan işlemin gerçek adı (simgesi için)
     var islemEtiket by mutableStateOf("")    // şu an çalışan işlemin adı; boşsa "İşlemler" görünür
     var adim by mutableStateOf("")           // "Araç çalışıyor · …" gibi anlık durum
     var akanMetin by mutableStateOf("")      // cevap yazılırken canlı görünen metin
@@ -421,7 +422,7 @@ object Motor : DinleyiciGeri {
         }
     }
 
-    /** İzinler → Sürekli dinleme anahtarı. */
+    /** İzinler → Sesli Uyandırma anahtarı. */
     fun surekliAyarla(v: Boolean) {
         ayarlar.surekliDinleme = v
         if (v) {
@@ -985,7 +986,7 @@ object Motor : DinleyiciGeri {
             var bitti = false
             var cevrimDisiKaldi = false
             var sonCevap = ""
-            val kullanilan = linkedSetOf<String>()
+            val kullanilan = mutableListOf<String>()
             val detayId = UUID.randomUUID().toString().take(10)
             var kartlar: List<Kisi> = emptyList()   // araçların gösterdiği rehber kartları
             var kartWa = Pair("", "")
@@ -1006,9 +1007,9 @@ object Motor : DinleyiciGeri {
             fun adimYaz(s: String) { if (aktif === kayit) adim = s }
             fun islemBasla(gercek: String, etiket: String) {
                 kullanilan.add(gercek)
-                if (aktif === kayit) { canliIslemler = kullanilan.toList(); islemEtiket = etiket }
+                if (aktif === kayit) { canliIslemler = kullanilan.toList(); islemEtiket = etiket; islemSimgesi = gercek }
             }
-            fun islemBitti() { if (aktif === kayit) islemEtiket = "" }
+            fun islemBitti() { if (aktif === kayit) { islemEtiket = ""; islemSimgesi = "" } }
 
             fun cumleGonder(c: String) {
                 if (c.isBlank()) return
@@ -1504,7 +1505,7 @@ object Motor : DinleyiciGeri {
         liste.add(
             GeminiArac(
                 "dosya_olustur",
-                "Kullanıcı bir dosya (kod, HTML, PDF, metin, CSV, JSON vb.) istediğinde dosyayı bu araçla oluştur; içeriği sohbete YAZMA, dosya kullanıcıya kart olarak gösterilir. PDF için içeriği düz metin olarak ver ('# ' başlık, '## ' alt başlık, '- ' madde kullanılabilir). Dosya adını uzantısıyla ver.",
+                "ZORUNLU: Kullanıcı bir dosya, web sayfası, belge, script ya da bütün bir program (kod, HTML, PDF, metin, CSV, JSON vb.) istediğinde, ya da uzun bir kod/belge yazman gerektiğinde dosyayı mutlaka bu araçla oluştur; içeriği sohbete YAZMA, dosya kullanıcıya kart olarak gösterilir. PDF için içeriği düz metin olarak ver ('# ' başlık, '## ' alt başlık, '- ' madde kullanılabilir). Dosya adını uzantısıyla ver.",
                 JSONObject().put("type", "object")
                     .put("properties", JSONObject()
                         .put("ad", JSONObject().put("type", "string").put("description", "Uzantılı dosya adı, örn. rapor.pdf, sayfa.html, kod.py"))

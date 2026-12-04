@@ -80,7 +80,7 @@ fun GuncellemePaneli() {
         Box(
             Modifier.fillMaxSize().background(Color(0x66000000))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    if (!indiriyor) Motor.guncellemePaneli = false
+                    Motor.guncellemePaneli = false
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -97,6 +97,8 @@ fun GuncellemePaneli() {
                 if (indiriyor) {
                     IlerlemeCubugu(Motor.guncelOran)
                     Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
+                    Text("Paneli kapatabilirsin; indirme arkada sürer ve ilerleme bildirimde görünür.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
+                    Dugme("Kapat", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { Motor.guncellemePaneli = false }
                 } else {
                     if (Motor.guncelDurum.isNotBlank()) Text(Motor.guncelDurum, color = SolukKoyu, fontSize = 12.sp)
                     Text("İsterseniz daha sonra Ayarlar → Hakkında bölümünden de güncelleyebilirsiniz.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)

@@ -37,7 +37,7 @@ object ModelDeposu {
 }
 
 class Indirme(val ad: String, val url: String, val dosya: String)
-class IndirmeDurumu(val indirilen: Long, val toplam: Long, val hata: String = "")
+class IndirmeDurumu(val indirilen: Long, val toplam: Long, val hata: String = "", val duraklatildi: Boolean = false)
 
 /** Model indirme: tek seferde bir dosya, ön plan servisiyle (bildirimde ilerleme), kaldığı yerden devam eder. */
 object ModelIndirici {
@@ -60,8 +60,17 @@ object ModelIndirici {
         ContextCompat.startForegroundService(c, it)
     }
 
-    fun iptal(c: Context) {
+    /** Sürmekte olan indirmeyi durdurur; "sil" doğruysa inen kısım da silinir, değilse kaldığı yerden devam edilebilir. */
+    @Volatile var silinsin = false
+    fun durdur(c: Context, sil: Boolean) {
+        silinsin = sil
         c.startService(Intent(c, ModelIndirmeServisi::class.java).setAction("iptal"))
+    }
+
+    /** Duraklatılmış indirmeyi siler (servis çalışmıyorken). */
+    fun temizle(c: Context, dosya: String) {
+        File(ModelDeposu.dosya(c, dosya).path + ".part").delete()
+        durum.remove(dosya)
     }
 
     /** Hata iletisi ya da (başarıda) null döner. */
@@ -175,12 +184,18 @@ class ModelIndirmeServisi : Service() {
                         nm.notify(BILDIRIM, bildirim(ad, if (top > 0) "%${y} · ${ind / 1_000_000} / ${top / 1_000_000} MB" else "${ind / 1_000_000} MB", y, true))
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { "İptal edildi. Yeniden dokunursan kaldığı yerden devam eder." }
-            if (hata == null) ModelIndirici.durum.remove(dosya)
-            else ModelIndirici.durum[dosya] = IndirmeDurumu(0, 0, hata)
+            } catch (e: kotlinx.coroutines.CancellationException) { "\u0000durdu" }
+            val son_ = ModelIndirici.durum[dosya]
+            when {
+                hata == null -> ModelIndirici.durum.remove(dosya)
+                hata == "\u0000durdu" && ModelIndirici.silinsin -> ModelIndirici.temizle(applicationContext, dosya)
+                hata == "\u0000durdu" -> ModelIndirici.durum[dosya] = IndirmeDurumu(son_?.indirilen ?: 0, son_?.toplam ?: 0, "", duraklatildi = true)
+                else -> ModelIndirici.durum[dosya] = IndirmeDurumu(0, 0, hata)
+            }
+            ModelIndirici.silinsin = false
             ModelIndirici.aktif = null
             stopForeground(STOP_FOREGROUND_REMOVE)
-            nm.notify(BILDIRIM + 1, bildirim(ad, if (hata == null) "İndirme tamamlandı" else hata, null, false, bitti = true))
+            if (hata != "\u0000durdu") nm.notify(BILDIRIM + 1, bildirim(ad, if (hata == null) "İndirme tamamlandı" else hata, null, false, bitti = true))
             stopSelf()
         }
         return START_NOT_STICKY

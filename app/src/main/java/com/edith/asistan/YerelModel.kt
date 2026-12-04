@@ -5,7 +5,11 @@ import android.content.Context
 import android.os.Build
 import android.os.StatFs
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,7 +124,33 @@ fun SayfaYerelModel(geri: () -> Unit) {
         }
     }
 
-    SayfaCerceve("Yerel modeller", geri) {
+    var anahtarPaneli by remember { mutableStateOf(false) }
+    if (anahtarPaneli) androidx.compose.ui.window.Dialog(onDismissRequest = { anahtarPaneli = false }) {
+        Column(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(Krem).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Hugging Face erişim anahtarı", color = MetinKoyu, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Text(
+                "Yalnızca lisans onayı isteyen modeller (ör. Gemma 3) için gerekir. Anahtar hesabına bağlıdır, her model için ayrı almazsın; ama lisansı her modelde ayrıca kabul etmen gerekir. Anahtar yalnızca bu telefonda saklanır.",
+                color = SolukKoyu, fontSize = 13.sp, lineHeight = 18.sp
+            )
+            Text("1. Hugging Face'e giriş yap, “Anahtar al” ile açılan sayfada Create new token de, türü Read (okuma) olsun.\n2. Çıkan hf_ ile başlayan anahtarı kopyala (yalnızca bir kez gösterilir) ve aşağı yapıştır.", color = SolukKoyu, fontSize = 13.sp, lineHeight = 18.sp)
+            Alan(token, { token = it; a.hfToken = it.trim() }, "hf_…", gizli = true)
+            Text(
+                "Anahtar al",
+                Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/settings/tokens")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp),
+                color = Vurgu, fontSize = 14.sp, fontWeight = FontWeight.Medium
+            )
+            Dugme("Tamam", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) { anahtarPaneli = false }
+        }
+    }
+    SayfaCerceve("Yerel modeller", geri, sag = {
+        Box(Modifier.padding(end = 6.dp).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (token.isNotBlank()) Vurgu else YuzeyAcik).clickable { anahtarPaneli = true }, contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Simge("anahtar", if (token.isNotBlank()) OnVurgu else MetinKrem, Modifier.size(22.dp))
+        }
+    }) {
         Bolum("Bu telefon", "Aşağıdaki bilgiler izin gerektirmez, yalnızca sana uygun modelleri seçmek için bu telefonda okunur; hiçbir yere gönderilmez.") {
             listOfNotNull(
                 "Cihaz" to d.model, "Sistem" to d.android, "Bellek (RAM)" to gb(d.ramGb), "Boş depolama" to gb(d.bosGb),
@@ -171,31 +201,38 @@ fun SayfaYerelModel(geri: () -> Unit) {
                         if (yer) " · boş yer az olabilir" else ""
                     Text(etiket, color = if (u == 0 && !yer) Yesil else if (u == 2) Hata else Vurgu, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     if (m.kisitli && !var_) {
-                        Text("Bu model için Hugging Face'te lisansı kabul etmen ve bir erişim anahtarı girmen gerekir.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
-                        Alan(token, { token = it; a.hfToken = it.trim() }, "Erişim anahtarı (hf_…)", gizli = true)
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("1 · Lisansı kabul et", Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/${m.repo}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp), color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("2 · Anahtar al", Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/settings/tokens")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp), color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
+                        Text("Bu model için Hugging Face'te lisansı kabul etmen ve sağ üstteki anahtar düğmesinden erişim anahtarı eklemen gerekir.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Lisansı kabul et", Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://huggingface.co/${m.repo}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp), color = Vurgu, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
                     when {
                         var_ -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text("✓ İndirildi", color = Yesil, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                             Dugme("Sil", DugmeTuru.TEHLIKE) { YerelMotor.birak(); ModelDeposu.dosya(ctx, m.dosya).delete(); yenile++ }
                         }
-                        suruyor -> {
+                        suruyor || (durum != null && durum.duraklatildi) -> {
+                            val dur = durum != null && durum.duraklatildi
                             val oran = if (durum != null && durum.toplam > 0) durum.indirilen.toFloat() / durum.toplam else 0f
-                            androidx.compose.material3.LinearProgressIndicator(progress = { oran }, Modifier.fillMaxWidth(), color = Vurgu, trackColor = KremKoyu)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text(if (durum != null && durum.toplam > 0) "%${(oran * 100).toInt()} · ${mb(durum.indirilen)} / ${mb(durum.toplam)}" else "Başlıyor…",
-                                    color = SolukKoyu, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                Dugme("İptal", DugmeTuru.IKINCIL) { ModelIndirici.iptal(ctx) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    androidx.compose.material3.LinearProgressIndicator(progress = { oran }, Modifier.fillMaxWidth(), color = Vurgu, trackColor = KremKoyu)
+                                    Text(
+                                        (if (durum != null && durum.toplam > 0) "%${(oran * 100).toInt()} · ${mb(durum.indirilen)} / ${mb(durum.toplam)}" else "Başlıyor…") + (if (dur) " · duraklatıldı" else ""),
+                                        color = SolukKoyu, fontSize = 12.sp
+                                    )
+                                }
+                                Yuvarlak(Modifier.size(38.dp), Vurgu, {
+                                    if (dur) { ileti = null; ModelIndirici.baslat(ctx, Indirme(m.ad, m.url, m.dosya)) } else ModelIndirici.durdur(ctx, false)
+                                }) { Simge(if (dur) "ucgen" else "kare", OnVurgu, Modifier.size(20.dp)) }
+                                Yuvarlak(Modifier.size(38.dp), KremKoyu, {
+                                    if (dur) ModelIndirici.temizle(ctx, m.dosya) else ModelIndirici.durdur(ctx, true)
+                                }) { Simge("carpi", MetinKoyu, Modifier.size(20.dp)) }
                             }
                         }
                         else -> {
                             if (durum != null && durum.hata.isNotBlank()) Text(durum.hata, color = Hata, fontSize = 12.sp, lineHeight = 17.sp)
                             Dugme(if (durum != null && durum.hata.isNotBlank()) "Yeniden dene" else "İndir", DugmeTuru.BIRINCIL, Modifier.fillMaxWidth()) {
                                 if (etkin != null) ileti = "Önce sürmekte olan indirme bitmeli."
+                                else if (m.kisitli && a.hfToken.isBlank()) ileti = "Önce sağ üstteki anahtar simgesinden Hugging Face anahtarını ekle."
                                 else { ileti = null; ModelIndirici.baslat(ctx, Indirme(m.ad, m.url, m.dosya)) }
                             }
                         }
@@ -203,6 +240,7 @@ fun SayfaYerelModel(geri: () -> Unit) {
                 }
             }
             Dugme(if (hepsi) "Yalnızca önerilenleri göster" else "Daha fazla göster", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) { hepsi = !hepsi }
+            ileti?.let { Text(it, color = Hata, fontSize = 13.sp, lineHeight = 18.sp) }
             if (!Motor.izinBildirim && Build.VERSION.SDK_INT >= 33) Text("İndirme ilerlemesini bildirimde görmek için bildirim iznini ver (Ayarlar → Özellikler ve izinler).", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
         }
         if (indirilenler.isNotEmpty()) Bolum("İndirilen modeller", "Bu telefonda kayıtlı model dosyaları.") {

@@ -264,6 +264,7 @@ private fun BolumEtiketi(yazi: String) {
 fun SayfaPanel(geri: () -> Unit) {
     val a = Motor.ayarlar
     var panel by remember { mutableStateOf(a.panelGoster) }
+    var giris by remember { mutableStateOf(a.panelGiris) }
     var surekli by remember { mutableStateOf(a.surekliDinleme) }
     var telKomut by remember { mutableStateOf(a.telefonKomutlari) }
     var otoArama by remember { mutableStateOf(a.otomatikArama) }
@@ -321,17 +322,33 @@ fun SayfaPanel(geri: () -> Unit) {
             }
         }
         Bolum(
-            "Sürekli dinleme",
+            "Sesli Uyandırma",
             "Açıksa uygulama kapalıyken de “hey edit” dinlenir; bildirimde mikrofon göstergesi görünür ve pil daha çok harcanır. " +
                 "Kapalıysa yalnızca uygulama açıkken ve güç tuşuyla (varsayılan asistan) dinlenir."
         ) {
             Anahtarli("Arka planda dinle", null, surekli) { surekli = it; Motor.surekliAyarla(it) }
         }
-        Bolum("Dinleme paneli", "Uyandırma kelimesi söylendiğinde uygulama açık değilse diğer uygulamaların üstünde küçük bir panel açılır.") {
+        Bolum("Varsayılan Asistan paneli", "Uyandırma kelimesi söylendiğinde ya da asistan çağrıldığında, uygulama açık değilse diğer uygulamaların üstünde küçük bir panel açılır.") {
             Anahtarli("Paneli göster", null, panel) { panel = it; a.panelGoster = it }
+            Text("Varsayılan giriş", color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("sesli" to "Sesli", "metin" to "Metin").forEach { (kod, ad) ->
+                    val secili = giris == kod
+                    androidx.compose.material3.Surface(
+                        onClick = { giris = kod; a.panelGiris = kod },
+                        modifier = Modifier.weight(1f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = KremAcik,
+                        border = androidx.compose.foundation.BorderStroke(if (secili) 2.dp else 1.dp, if (secili) Vurgu else KremKoyu)
+                    ) {
+                        Text(ad, Modifier.padding(vertical = 14.dp).fillMaxWidth(), color = MetinKoyu, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+            Text(if (giris == "sesli") "Panel açılınca dinleme başlar; yanındaki düğmeyle yazıya geçebilirsin." else "Panel açılınca yazı kutusu açılır; yanındaki düğmeyle sesli dinlemeye geçebilirsin.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
             Dugme("Paneli şimdi dene", DugmeTuru.BIRINCIL) { Panel.dene() }
             Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
-                a.panelGoster = true; panel = true
+                a.panelGoster = true; panel = true; a.panelGiris = "sesli"; giris = "sesli"
             }
         }
         BolumEtiketi("İZİNLER")

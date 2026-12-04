@@ -48,7 +48,8 @@ object YerelMotor {
     ): Cevap = kilit.withLock {
         val engine = try { yukle(dosya) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Throwable) { throw IllegalStateException("Yerel model yüklenemedi: ${e.message ?: e.javaClass.simpleName}") }
-        val sistem = Gemini.sistem(ozet, false, false, ayar.hitap)
+        val sistem = "Adın E.D.I.T.H. Kullanıcının telefonundaki sesli asistansın. Türkçe, kısa ve doğal cevap ver; kullanıcının yazdığını tekrar etme." +
+            (if (ayar.hitap.isNotBlank()) " Kullanıcıya \"${ayar.hitap}\" diye hitap et." else "")
         // Küçük modellerin bağlamı sınırlı: yalnızca son birkaç mesaj gönderilir
         val ilk = gecmis.filter { !it.not && it.metin.isNotBlank() }.takeLast(8).map {
             val t = it.metin.take(1200)
