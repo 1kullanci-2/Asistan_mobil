@@ -1,5 +1,6 @@
 package com.edith.asistan
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import android.content.Context
 import android.graphics.PixelFormat
@@ -266,7 +267,7 @@ fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
                     .border(1.dp, KremKoyu, ks)
                     // Kartı yukarı kaydırınca uygulama bu sohbette açılır
                     .pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        detectVerticalDragGestures(
                             onDragStart = { surukle = 0f },
                             onDragEnd = { if (surukle < -90f) { Motor.uygulamayiAc(); Motor.panelKapat(); Panel.gizle() } },
                             onDragCancel = { surukle = 0f }
