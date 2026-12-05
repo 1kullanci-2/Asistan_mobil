@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -212,20 +213,24 @@ fun SayfaYerelModel(geri: () -> Unit) {
                         suruyor || (durum != null && durum.duraklatildi) -> {
                             val dur = durum != null && durum.duraklatildi
                             val oran = if (durum != null && durum.toplam > 0) durum.indirilen.toFloat() / durum.toplam else 0f
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    androidx.compose.material3.LinearProgressIndicator(progress = { oran }, Modifier.fillMaxWidth(), color = Vurgu, trackColor = KremKoyu)
-                                    Text(
-                                        (if (durum != null && durum.toplam > 0) "%${(oran * 100).toInt()} · ${mb(durum.indirilen)} / ${mb(durum.toplam)}" else "Başlıyor…") + (if (dur) " · duraklatıldı" else ""),
-                                        color = SolukKoyu, fontSize = 12.sp
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { oran },
+                                        modifier = Modifier.weight(1f).height(12.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+                                        color = Vurgu, trackColor = KremKoyu, gapSize = 0.dp, drawStopIndicator = {}
                                     )
+                                    Yuvarlak(Modifier.size(30.dp), Vurgu, {
+                                        if (dur) { ileti = null; ModelIndirici.baslat(ctx, Indirme(m.ad, m.url, m.dosya)) } else ModelIndirici.durdur(ctx, false)
+                                    }) { Simge(if (dur) "ucgen" else "kare", OnVurgu, Modifier.size(15.dp)) }
+                                    Yuvarlak(Modifier.size(30.dp), KremKoyu, {
+                                        if (dur) ModelIndirici.temizle(ctx, m.dosya) else ModelIndirici.durdur(ctx, true)
+                                    }) { Simge("carpi", MetinKoyu, Modifier.size(15.dp)) }
                                 }
-                                Yuvarlak(Modifier.size(38.dp), Vurgu, {
-                                    if (dur) { ileti = null; ModelIndirici.baslat(ctx, Indirme(m.ad, m.url, m.dosya)) } else ModelIndirici.durdur(ctx, false)
-                                }) { Simge(if (dur) "ucgen" else "kare", OnVurgu, Modifier.size(20.dp)) }
-                                Yuvarlak(Modifier.size(38.dp), KremKoyu, {
-                                    if (dur) ModelIndirici.temizle(ctx, m.dosya) else ModelIndirici.durdur(ctx, true)
-                                }) { Simge("carpi", MetinKoyu, Modifier.size(20.dp)) }
+                                Text(
+                                    (if (durum != null && durum.toplam > 0) "%${(oran * 100).toInt()} · ${mb(durum.indirilen)} / ${mb(durum.toplam)}" else "Başlıyor…") + (if (dur) " · duraklatıldı" else ""),
+                                    color = SolukKoyu, fontSize = 12.sp
+                                )
                             }
                         }
                         else -> {

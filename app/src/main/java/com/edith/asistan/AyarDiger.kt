@@ -265,6 +265,7 @@ fun SayfaPanel(geri: () -> Unit) {
     val a = Motor.ayarlar
     var panel by remember { mutableStateOf(a.panelGoster) }
     var giris by remember { mutableStateOf(a.panelGiris) }
+    var tasarim by remember { mutableStateOf(a.panelTasarim) }
     var surekli by remember { mutableStateOf(a.surekliDinleme) }
     var telKomut by remember { mutableStateOf(a.telefonKomutlari) }
     var otoArama by remember { mutableStateOf(a.otomatikArama) }
@@ -312,7 +313,7 @@ fun SayfaPanel(geri: () -> Unit) {
                 ) { kYZ = it; a.komutYZ = it }
             }
             Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
-                a.telefonKomutlari = true; telKomut = true; a.otomatikArama = true; otoArama = true
+                a.telefonKomutlari = true; telKomut = true; a.otomatikArama = false; otoArama = false
                 a.komutFener = true; kFener = true; a.komutAra = true; kAra = true
                 a.komutBaslat = true; kBaslat = true; a.komutDurdur = true; kDurdur = true
                 a.komutSonraki = true; kSonraki = true; a.komutOnceki = true; kOnceki = true
@@ -330,6 +331,22 @@ fun SayfaPanel(geri: () -> Unit) {
         }
         Bolum("Varsayılan Asistan paneli", "Uyandırma kelimesi söylendiğinde ya da asistan çağrıldığında, uygulama açık değilse diğer uygulamaların üstünde küçük bir panel açılır.") {
             Anahtarli("Paneli göster", null, panel) { panel = it; a.panelGoster = it }
+            Text("Panel tasarımı", color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("edition" to "[AEK] Edition", "klasik" to "Klasik").forEach { (kod, ad) ->
+                    val secili = tasarim == kod
+                    androidx.compose.material3.Surface(
+                        onClick = { tasarim = kod; a.panelTasarim = kod },
+                        modifier = Modifier.weight(1f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = KremAcik,
+                        border = androidx.compose.foundation.BorderStroke(if (secili) 2.dp else 1.dp, if (secili) Vurgu else KremKoyu)
+                    ) {
+                        Text(ad, Modifier.padding(vertical = 14.dp).fillMaxWidth(), color = MetinKoyu, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            fontWeight = if (secili) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+            Text(if (tasarim == "edition") "Arka planı olmayan, ekranın üstünde dönen halkalı küre." else "Altta krem renkli kapsül panel.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
             Text("Varsayılan giriş", color = MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("sesli" to "Sesli", "metin" to "Metin").forEach { (kod, ad) ->
@@ -348,7 +365,7 @@ fun SayfaPanel(geri: () -> Unit) {
             Text(if (giris == "sesli") "Panel açılınca dinleme başlar; yanındaki düğmeyle yazıya geçebilirsin." else "Panel açılınca yazı kutusu açılır; yanındaki düğmeyle sesli dinlemeye geçebilirsin.", color = SolukKoyu, fontSize = 12.sp, lineHeight = 17.sp)
             Dugme("Paneli şimdi dene", DugmeTuru.BIRINCIL) { Panel.dene() }
             Dugme("Varsayılana döndür", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
-                a.panelGoster = true; panel = true; a.panelGiris = "sesli"; giris = "sesli"
+                a.panelGoster = true; panel = true; a.panelGiris = "sesli"; giris = "sesli"; a.panelTasarim = "edition"; tasarim = "edition"
             }
         }
         BolumEtiketi("İZİNLER")

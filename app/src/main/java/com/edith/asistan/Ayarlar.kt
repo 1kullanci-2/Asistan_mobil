@@ -224,8 +224,8 @@ class Ayarlar(ctx: Context) {
         get() = bool("komut_yz", true)
         set(v) = bool("komut_yz", true, v)
     var otomatikArama: Boolean
-        get() = bool("otomatik_arama", true)
-        set(v) = bool("otomatik_arama", true, v)
+        get() = bool("otomatik_arama", false)
+        set(v) = bool("otomatik_arama", false, v)
 
     /** Güncelleme paneli bu sürüm için bir kez gösterilir. */
     var duyurulanSurum: String
@@ -250,6 +250,11 @@ class Ayarlar(ctx: Context) {
     var panelGiris: String
         get() = oku("panel_giris", "sesli")
         set(v) { sp.edit().putString("panel_giris", v).apply() }
+
+    /** Panel tasarımı: "edition" (arka plansız küre) ya da "klasik" (krem kapsül). */
+    var panelTasarim: String
+        get() = oku("panel_tasarim", "edition")
+        set(v) { sp.edit().putString("panel_tasarim", v).apply() }
 
     // ── Bağlantılar (MCP)
     var mcpSilmeOnayi: Boolean

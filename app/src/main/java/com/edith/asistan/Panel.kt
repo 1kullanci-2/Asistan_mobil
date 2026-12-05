@@ -235,6 +235,11 @@ object OverlayHost {
 /** Dinleme paneli: krem kapsül; üstte sesle hareket eden çizgi, altında canlı yazı. */
 @Composable
 fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
+    if (Motor.ayarlar.panelTasarim == "klasik") DinlemePaneliKlasik(tamEkran, kapat) else DinlemePaneliEdition(tamEkran, kapat)
+}
+
+@Composable
+fun DinlemePaneliKlasik(tamEkran: Boolean, kapat: () -> Unit) {
     val etkilesim = remember { MutableInteractionSource() }
     // Panelin dışına dokunmak hemen kapatmaz; önce "Kapatılsın mı?" diye sorar.
     val dis = if (tamEkran) Modifier.fillMaxSize().clickable(interactionSource = etkilesim, indication = null) { Motor.disaDokunuldu() }
@@ -297,7 +302,7 @@ fun DinlemePaneli(tamEkran: Boolean, kapat: () -> Unit) {
                 }
                 if (kartVar && sonMesaj != null) {
                     Column(Modifier.padding(top = 8.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (sonMesaj.kisiler.isNotEmpty()) KisiKartlari(sonMesaj.kisiler, sonMesaj.waTur, sonMesaj.waMetin)
+                        if (sonMesaj.kisiler.isNotEmpty()) KisiSayfali(sonMesaj.kisiler, sonMesaj.waTur, sonMesaj.waMetin)
                         sonMesaj.sarki?.let { SarkiKarti(it) }
                         if (sonMesaj.sira.isNotEmpty()) Text("Sıradakileri görmek için kartı yukarı kaydır.", color = SolukKoyu, fontSize = 12.sp)
                     }

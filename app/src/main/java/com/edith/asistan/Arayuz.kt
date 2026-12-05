@@ -631,7 +631,7 @@ fun SiraKartlari(liste: List<SiraSarki>) {
 
 /** Rehberden bulunan kişiler: resim (varsa), ad, numara ve "Ara" düğmesi; her kartın yanında seçim numarası. */
 @Composable
-fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") {
+fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "", baslangic: Int = 0) {
     val baglam = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         kisiler.forEachIndexed { i, k ->
@@ -646,7 +646,7 @@ fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") 
                 Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${i + 1}", color = SolukKoyu, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(14.dp))
+                Text("${baslangic + i + 1}", color = SolukKoyu, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(14.dp))
                 Box(Modifier.size(40.dp).clip(CircleShape).background(KremKoyu), contentAlignment = Alignment.Center) {
                     val b = resim
                     if (b != null) androidx.compose.foundation.Image(
@@ -659,6 +659,27 @@ fun KisiKartlari(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") 
                 }
                 Yuvarlak(Modifier.size(42.dp), Vurgu, { if (waTur.isNotEmpty()) Motor.whatsappKart(k, waTur, waMetin) else Motor.kisiAra(k) }) { Simge(if (waTur == "mesaj") "gonder" else "telefon", OnVurgu, Modifier.size(20.dp)) }
             }
+            }
+        }
+    }
+}
+
+/** Panelde kişi kartları: en çok 2'şerli sayfalar halinde kaydırılır; altta hangi sayfada olunduğunu gösteren noktalar. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun KisiSayfali(kisiler: List<Kisi>, waTur: String = "", waMetin: String = "") {
+    if (kisiler.size <= 2) { KisiKartlari(kisiler, waTur, waMetin); return }
+    val sayfalar = kisiler.chunked(2)
+    val durum = androidx.compose.foundation.pager.rememberPagerState { sayfalar.size }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.pager.HorizontalPager(durum, Modifier.fillMaxWidth(), pageSpacing = 10.dp, verticalAlignment = Alignment.Top) { n ->
+            KisiKartlari(sayfalar[n], waTur, waMetin, baslangic = n * 2)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            sayfalar.indices.forEach { n ->
+                val sec = durum.currentPage == n
+                val gen by androidx.compose.animation.core.animateDpAsState(if (sec) 16.dp else 6.dp, tween(200), label = "nokta")
+                Box(Modifier.height(6.dp).width(gen).clip(CircleShape).background(if (sec) Vurgu else KremKoyu))
             }
         }
     }
