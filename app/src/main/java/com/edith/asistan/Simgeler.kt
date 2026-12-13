@@ -124,6 +124,14 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 ok.moveTo(20.4f * u, 9.6f * u); ok.lineTo(15.4f * u, 9.2f * u); ok.lineTo(18.2f * u, 4.9f * u); ok.close()
                 drawPath(ok, renk)
             }
+            "goz", "goz_kapali" -> {
+                val g = Path()
+                g.moveTo(2.5f * u, 12f * u); g.cubicTo(6f * u, 6f * u, 18f * u, 6f * u, 21.5f * u, 12f * u)
+                g.cubicTo(18f * u, 18f * u, 6f * u, 18f * u, 2.5f * u, 12f * u); g.close()
+                drawPath(g, renk, style = kalem)
+                drawCircle(renk, 3f * u, Offset(12f * u, 12f * u), style = kalem)
+                if (tur == "goz_kapali") drawLine(renk, Offset(4.5f * u, 4.5f * u), Offset(19.5f * u, 19.5f * u), 1.9f * u, StrokeCap.Round)
+            }
             "paylas" -> { // açık kutu (iki yan çizgi + alt çizgi) ve ortadan yukarı çıkan ok
                 drawLine(renk, Offset(5f * u, 14f * u), Offset(5f * u, 19f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(19f * u, 14f * u), Offset(19f * u, 19f * u), 1.9f * u, StrokeCap.Round)

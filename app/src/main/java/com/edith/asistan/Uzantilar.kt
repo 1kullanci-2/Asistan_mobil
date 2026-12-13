@@ -80,7 +80,10 @@ private suspend fun uzantiIkonu(ctx: android.content.Context, url: String): andr
 @Composable
 private fun UzantiSimgesi(b: Baglanti, boyut: androidx.compose.ui.unit.Dp = 38.dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val resim by produceState<android.graphics.Bitmap?>(null, b.url) { value = uzantiIkonu(ctx, b.url) }
+    val resim by produceState<android.graphics.Bitmap?>(null, b.url, b.resim) {
+        value = (if (b.resim.isNotBlank()) withContext(Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(File(ctx.filesDir, b.resim).path) }.getOrNull() } else null)
+            ?: uzantiIkonu(ctx, b.url)
+    }
     Box(Modifier.size(boyut).clip(RoundedCornerShape(10.dp)).background(KremKoyu), contentAlignment = Alignment.Center) {
         val r = resim
         if (r != null) Image(r.asImageBitmap(), null, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit)
@@ -283,28 +286,76 @@ private fun UzantiDetay(b0: Baglanti, geri: () -> Unit, duzenle: () -> Unit, kay
     )
 }
 
-/** Tam ekran: uzantı ekleme ya da düzenleme. Token yazılırsa "Authorization: Bearer …" olarak gönderilir. */
+/** Seçilen resmi küçültüp uygulamanın alanına kaydeder; yolu (filesDir'e göre) döndürür. */
+private fun resmiKaydet(c: android.content.Context, kaynak: android.net.Uri, id: String): String? = runCatching {
+    val bmp = c.contentResolver.openInputStream(kaynak)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return null
+    val olcek = 256f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
+    val k = if (olcek < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * olcek).toInt().coerceAtLeast(1), (bmp.height * olcek).toInt().coerceAtLeast(1), true) else bmp
+    val yol = "uzanti_resim/$id.png"
+    val f = File(c.filesDir, yol).also { it.parentFile?.mkdirs() }
+    f.outputStream().use { k.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    yol
+}.getOrNull()
+
+/** Tam ekran: uzantı ekleme ya da düzenleme. Anahtar yazılırsa "Authorization: Bearer …" olarak gönderilir. */
 @Composable
 private fun UzantiFormu(mevcut: Baglanti?, kapat: () -> Unit, kaydet: (Baglanti) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val kimlik = remember { mevcut?.id ?: java.util.UUID.randomUUID().toString().take(8) }
     var ad by remember { mutableStateOf(mevcut?.ad ?: "") }
     var url by remember { mutableStateOf(mevcut?.url ?: "") }
     var anahtar by remember { mutableStateOf(mevcut?.baslik?.removePrefix("Authorization: Bearer ") ?: "") }
+    var resim by remember { mutableStateOf(mevcut?.resim ?: "") }
+    var resimSurum by remember { mutableStateOf(0) }
+    // Anahtar ilk girişte açık görünür; sonraki düzenlemelerde gizli gelir, göz simgesiyle açılır
+    val ilkGiris = mevcut == null || mevcut.baslik.isBlank()
+    var gorunur by remember { mutableStateOf(ilkGiris) }
+    var adHata by remember { mutableStateOf(false) }
+    var urlHata by remember { mutableStateOf(false) }
     var sonuc by remember { mutableStateOf<String?>(null) }
     val kapsam = rememberCoroutineScope()
+    val secici = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+        if (u != null) { resmiKaydet(ctx, u, kimlik)?.let { resim = it; resimSurum++ } }
+    }
     fun baslikYap(): String {
         val t = anahtar.trim()
         return if (t.isBlank()) "" else if (t.contains(":")) t else "Authorization: Bearer $t"
     }
     SayfaCerceve(if (mevcut == null) "Uzantı ekle" else "Uzantıyı düzenle", kapat) {
         Bolum("Uzantı bilgileri", "Uzantının adresi genellikle https://…/mcp biçimindedir.") {
-            Text("Ad (isteğe bağlı)", color = SolukKoyu, fontSize = 12.sp)
-            Alan(ad, { ad = it }, "Kartta görünecek ad")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.runtime.key(resim, resimSurum) { UzantiSimgesi(Baglanti(id = kimlik, ad = ad.ifBlank { "?" }, url = url, resim = resim), 56.dp) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Dugme("Resim seç", DugmeTuru.IKINCIL) { secici.launch("image/*") }
+                    if (resim.isNotBlank()) Dugme("Resmi kaldır", DugmeTuru.IKINCIL) { File(ctx.filesDir, resim).delete(); resim = ""; resimSurum++ }
+                }
+            }
+            Text("Ad", color = SolukKoyu, fontSize = 12.sp)
+            Alan(ad, { ad = it; adHata = false }, "Kartta görünecek ad")
+            if (adHata) Text("Uzantı adı gerekli.", color = Hata, fontSize = 12.sp)
             Text("Adres", color = SolukKoyu, fontSize = 12.sp)
-            Alan(url, { url = it }, "https://…/mcp")
+            Alan(url, { url = it; urlHata = false }, "https://…/mcp")
+            if (urlHata) Text("Uzantı adresi gerekli.", color = Hata, fontSize = 12.sp)
             Text("Anahtar / token (varsa)", color = SolukKoyu, fontSize = 12.sp)
-            Alan(anahtar, { anahtar = it }, "Boş bırakılabilir", gizli = true)
+            androidx.compose.material3.OutlinedTextField(
+                value = anahtar, onValueChange = { anahtar = it }, modifier = Modifier.fillMaxWidth(), singleLine = false,
+                visualTransformation = if (gorunur) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                placeholder = { Text("Boş bırakılabilir", color = SolukKoyu) },
+                shape = RoundedCornerShape(14.dp),
+                trailingIcon = if (!ilkGiris) ({
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { gorunur = !gorunur }, contentAlignment = Alignment.Center) {
+                        Simge(if (gorunur) "goz_kapali" else "goz", SolukKoyu, Modifier.size(22.dp))
+                    }
+                }) else null,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Vurgu, unfocusedBorderColor = KremKoyu,
+                    focusedContainerColor = KremAcik, unfocusedContainerColor = KremAcik, cursorColor = Vurgu,
+                    focusedTextColor = MetinKoyu, unfocusedTextColor = MetinKoyu
+                )
+            )
             sonuc?.let { Text(it, color = if (it.startsWith("Bağlandı")) Yesil else Hata, fontSize = 12.sp) }
             Dugme("Bağlantıyı dene", DugmeTuru.IKINCIL, Modifier.fillMaxWidth()) {
+                if (url.isBlank()) { urlHata = true; return@Dugme }
                 sonuc = "Deneniyor…"
                 kapsam.launch {
                     sonuc = try { "Bağlandı · ${Motor.mcpDene(url.trim(), baslikYap())} araç" } catch (e: Exception) { UygulamaLog.kullaniciMesaji(e) }
@@ -314,10 +365,12 @@ private fun UzantiFormu(mevcut: Baglanti?, kapat: () -> Unit, kaydet: (Baglanti)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Dugme("Vazgeç", DugmeTuru.IKINCIL, Modifier.weight(1f), kapat)
             Dugme(if (mevcut == null) "Ekle" else "Kaydet", DugmeTuru.BIRINCIL, Modifier.weight(1f)) {
-                if (url.isNotBlank()) {
+                adHata = ad.isBlank()
+                urlHata = url.isBlank()
+                if (!adHata && !urlHata) {
                     val u = url.trim()
-                    val a2 = ad.ifBlank { runCatching { android.net.Uri.parse(u).host }.getOrNull() ?: u }.trim()
-                    kaydet(mevcut?.copy(ad = a2, url = u, baslik = baslikYap()) ?: Baglanti(ad = a2, url = u, baslik = baslikYap()))
+                    val a2 = ad.trim()
+                    kaydet(mevcut?.copy(ad = a2, url = u, baslik = baslikYap(), resim = resim) ?: Baglanti(id = kimlik, ad = a2, url = u, baslik = baslikYap(), resim = resim))
                 }
             }
         }

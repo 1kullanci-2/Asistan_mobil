@@ -147,7 +147,7 @@ fun MikrofonGovde() {
 // ───────────────────────── İzinler ─────────────────────────
 
 @Composable
-private fun BolumEtiketi(yazi: String) {
+fun BolumEtiketi(yazi: String) {
     Text(yazi, Modifier.padding(horizontal = 22.dp), color = SolukKrem, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
 }
 
@@ -386,6 +386,7 @@ fun SayfaProfil(geri: () -> Unit) {
                 }
             }
         }
+        YedekBolumu()
     }
 }
 

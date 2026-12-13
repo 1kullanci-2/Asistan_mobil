@@ -13,7 +13,9 @@ data class Baglanti(
     val acik: Boolean = true,
     val kapaliAraclar: List<String> = emptyList(),
     /** Araç başına izin: "her" (her zaman izin ver), "sor" (her seferinde sor), "yok" (kullanma). Yazılmamışsa "sor". */
-    val izinler: Map<String, String> = emptyMap()
+    val izinler: Map<String, String> = emptyMap(),
+    /** Özel resim dosyası (filesDir'e göre yol); boşsa sitenin simgesi ya da baş harf. */
+    val resim: String = ""
 ) {
     fun izin(arac: String): String {
         val i = izinler[arac] ?: if (arac in kapaliAraclar) "yok" else "sor"
@@ -291,7 +293,8 @@ class Ayarlar(ctx: Context) {
                 Baglanti(
                     o.getString("id"), o.getString("ad"), o.getString("url"), o.optString("baslik"),
                     o.optBoolean("acik", true), (0 until k.length()).map { i -> k.getString(i) },
-                    (o.optJSONObject("izin") ?: JSONObject()).let { j -> j.keys().asSequence().associateWith { n -> j.getString(n) } }
+                    (o.optJSONObject("izin") ?: JSONObject()).let { j -> j.keys().asSequence().associateWith { n -> j.getString(n) } },
+                    o.optString("resim")
                 )
             }
         }.getOrDefault(emptyList())
@@ -301,7 +304,7 @@ class Ayarlar(ctx: Context) {
                 a.put(
                     JSONObject().put("id", it.id).put("ad", it.ad).put("url", it.url).put("baslik", it.baslik)
                         .put("acik", it.acik).put("kapali", JSONArray(it.kapaliAraclar))
-                        .put("izin", JSONObject(it.izinler))
+                        .put("izin", JSONObject(it.izinler)).put("resim", it.resim)
                 )
             }
             sp.edit().putString("mcp2", a.toString()).apply()
