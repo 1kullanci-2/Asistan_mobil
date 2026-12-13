@@ -100,12 +100,14 @@ fun DinlemePaneliEdition(tamEkran: Boolean, kapat: () -> Unit) {
     else Motor.mesajlar.lastOrNull { it.kullanici }?.metin.orEmpty().takeIf { Motor.panelCevap || Motor.faz == Faz.ISLE }.orEmpty()
 
     val dis = if (tamEkran) Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { Motor.disaDokunuldu() }
-    else Modifier.fillMaxWidth().height(470.dp)
+    else Modifier.fillMaxWidth().height(520.dp)
     val golge = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 8f)
 
     Box(dis) {
         // Küre (dalgalara dokunmak hiçbir şey yapmaz)
-        Box(Modifier.align(Alignment.TopCenter).padding(top = if (tamEkran) 90.dp else 20.dp).size(270.dp)) { AekKure() }
+        Box(
+            Modifier.align(if (tamEkran) Alignment.Center else Alignment.TopCenter).then(if (tamEkran) Modifier.offset(y = (-30).dp) else Modifier.padding(top = 70.dp)).size(270.dp)
+        ) { AekKure() }
 
         if (tamEkran && Motor.kapatSorusu) Box(Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { KapatSorusu(kapat) }
 

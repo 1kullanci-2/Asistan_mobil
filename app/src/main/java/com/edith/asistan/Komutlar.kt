@@ -65,7 +65,8 @@ object Komutlar {
         if (tok.isEmpty() || tok.size > 9) return null
         if (a.komutFener) fener(c, tok, metin)?.let { return it }
         muzikKomutu(tok, a)?.let { islem -> return KomutSonucu("", "tel_muzik_$islem", metin, "", sonradan = { muzik(c, islem, metin) }) }
-        if (a.komutAra) ara(c, tok, metin, a.otomatikArama)?.let { return it }
+        val kilitli = runCatching { c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
+        if (a.komutAra && !kilitli) ara(c, tok, metin, a.otomatikArama)?.let { return it }
         return null
     }
 

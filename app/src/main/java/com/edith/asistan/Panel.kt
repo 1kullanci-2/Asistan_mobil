@@ -138,6 +138,8 @@ object Panel {
         Motor.panelGorunur = true
         Motor.panelYazi = false
         Motor.panelCevap = false
+        // Kilitliyken yüzen pencereler gösterilmez: şeffaf, kilit ekranının üstünde açılan ekran kullanılır
+        if (Motor.kilitliMi() && KilitPaneli.ac(Motor.ctx)) { girisSec(); return }
         val servis = EdithAsistanServisi.instance
         if (!denemeModu && servis != null && Motor.asistanMi()) {
             try {
@@ -162,6 +164,7 @@ object Panel {
         Motor.panelYazi = false
         Motor.panelCevap = false
         OverlayHost.gizle(Motor.ctx)
+        runCatching { KilitPaneli.aktif?.finish() }
         runCatching { EdithOturum.aktif?.hide() }
     }
 

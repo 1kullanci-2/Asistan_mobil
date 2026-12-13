@@ -86,10 +86,19 @@ class EdithOturum(baglam: Context) : VoiceInteractionSession(baglam) {
             Motor.asistanAcildi()           // kullanıcı sistem kısayoluyla çağırdı
         }
         Panel.girisSec()
+        // Kilitliyken oturum penceresi görünmeyebilir: şeffaf kilit-üstü ekrana geçilir
+        if (Motor.kilitliMi() && KilitPaneli.ac(context)) {
+            kilitGecis = true
+            Motor.panelGorunur = true
+            android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { hide() } }
+        }
     }
+
+    private var kilitGecis = false
 
     override fun onHide() {
         super.onHide()
+        if (kilitGecis) { kilitGecis = false; if (aktif === this) aktif = null; return }
         if (aktif === this) aktif = null
         Motor.panelGorunur = false
         if (!Motor.ayarlar.surekliDinleme && !Motor.onde) Motor.mikrofonKapat()

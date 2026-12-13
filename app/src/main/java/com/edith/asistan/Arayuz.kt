@@ -169,6 +169,7 @@ fun Uygulama(onMik: (Boolean) -> Unit, onIzin: (Array<String>) -> Unit = {}) {
             if (Motor.ayarAcik) AyarlarEkrani { Motor.ayarAcik = false }
             if (Motor.egitimAcik) EgitimEkrani()
             OnayDiyalogu()
+            AracIzinDiyalogu()
             ModelPaneli()
             IslemPaneli()
             MesajMenusu()
@@ -198,6 +199,38 @@ fun OnayDiyalogu() {
         dismissButton = {
             Text("Hayır", Modifier.clickable { Motor.onayCevap(false) }.padding(12.dp), color = SolukKoyu)
         }
+    )
+}
+
+/** Bir uzantı aracı "Sor" modundayken kullanılmak istendiğinde açılan izin penceresi. */
+@Composable
+fun AracIzinDiyalogu() {
+    val o = Motor.aracIzni ?: return
+    AlertDialog(
+        onDismissRequest = { Motor.aracIzniCevap("yok0") },
+        containerColor = Krem,
+        title = { Text("Araç izni", color = MetinKoyu) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("“${o.uzanti}” uzantısından “${o.arac}” aracı kullanılmak isteniyor.", color = MetinKoyu, fontSize = 15.sp)
+                if (o.aciklama.isNotBlank()) Text(o.aciklama.take(160), color = SolukKoyu, fontSize = 12.sp, lineHeight = 16.sp)
+                Spacer(Modifier.height(4.dp))
+                val sekil = RoundedCornerShape(50)
+                listOf(
+                    Triple("her", "Her zaman izin ver", true),
+                    Triple("bir", "Bu seferlik izin ver", false),
+                    Triple("yok0", "İzin verme", false),
+                    Triple("yok", "Bir daha kullanma", false)
+                ).forEach { (kod, yazi, vurgulu) ->
+                    Box(
+                        Modifier.fillMaxWidth().height(42.dp).clip(sekil).background(if (vurgulu) Visne else KremKoyu)
+                            .clickable { Motor.aracIzniCevap(kod) },
+                        contentAlignment = Alignment.Center
+                    ) { Text(yazi, color = if (vurgulu) MetinKrem else MetinKoyu, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                }
+            }
+        },
+        confirmButton = {}
     )
 }
 
@@ -916,12 +949,17 @@ fun GirisCubugu(onMik: (Boolean) -> Unit) {
                 if (genis && !dinliyor) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.65f, stiffness = 260f), label = "bolun"
             )
             Box(Modifier.align(if (genis) Alignment.BottomStart else Alignment.CenterStart).width(42.dp + 50.dp * bolun).height(42.dp)) {
-                if (bolun > 0.01f) Box(
-                    Modifier.offset(x = (50.dp * bolun)).graphicsLayer {
-                        alpha = bolun.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * bolun.coerceIn(0f, 1f); scaleY = 0.5f + 0.5f * bolun.coerceIn(0f, 1f)
-                    }
-                ) { ModelDugmesi(false) {} }
-                ArtiDugmesi(dinliyor = dinliyor, iptal = { sesiIptalEt() })
+                if (YerelMotor.yerelMi(Motor.secim)) {
+                    // Yerel modelde fotoğraf eki yok: "+" yerine yalnızca model listesini açan düğme durur
+                    ModelDugmesi(dinliyor) { sesiIptalEt() }
+                } else {
+                    if (bolun > 0.01f) Box(
+                        Modifier.offset(x = (50.dp * bolun)).graphicsLayer {
+                            alpha = bolun.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * bolun.coerceIn(0f, 1f); scaleY = 0.5f + 0.5f * bolun.coerceIn(0f, 1f)
+                        }
+                    ) { ModelDugmesi(false) {} }
+                    ArtiDugmesi(dinliyor = dinliyor, iptal = { sesiIptalEt() })
+                }
             }
             if (genis) {
                 Box(

@@ -11,8 +11,13 @@ data class Baglanti(
     val url: String,
     val baslik: String = "",
     val acik: Boolean = true,
-    val kapaliAraclar: List<String> = emptyList()
-)
+    val kapaliAraclar: List<String> = emptyList(),
+    /** Araç başına izin: "her" (her zaman izin ver), "sor" (her seferinde sor), "yok" (kullanma). Yazılmamışsa "sor". */
+    val izinler: Map<String, String> = emptyMap()
+) {
+    fun izin(arac: String): String = izinler[arac] ?: if (arac in kapaliAraclar) "yok" else "sor"
+    fun izinVer(arac: String, deger: String) = copy(izinler = izinler + (arac to deger), kapaliAraclar = kapaliAraclar - arac)
+}
 
 /** Ayarlar yalnızca bu telefonda saklanır (uygulamaya özel alan), repoya gitmez. Varsayılanlar PC sürümüyle aynıdır. */
 class Ayarlar(ctx: Context) {
@@ -279,7 +284,8 @@ class Ayarlar(ctx: Context) {
                 val k = o.optJSONArray("kapali") ?: JSONArray()
                 Baglanti(
                     o.getString("id"), o.getString("ad"), o.getString("url"), o.optString("baslik"),
-                    o.optBoolean("acik", true), (0 until k.length()).map { i -> k.getString(i) }
+                    o.optBoolean("acik", true), (0 until k.length()).map { i -> k.getString(i) },
+                    (o.optJSONObject("izin") ?: JSONObject()).let { j -> j.keys().asSequence().associateWith { n -> j.getString(n) } }
                 )
             }
         }.getOrDefault(emptyList())
@@ -289,6 +295,7 @@ class Ayarlar(ctx: Context) {
                 a.put(
                     JSONObject().put("id", it.id).put("ad", it.ad).put("url", it.url).put("baslik", it.baslik)
                         .put("acik", it.acik).put("kapali", JSONArray(it.kapaliAraclar))
+                        .put("izin", JSONObject(it.izinler))
                 )
             }
             sp.edit().putString("mcp2", a.toString()).apply()

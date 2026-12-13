@@ -43,6 +43,9 @@ enum class Faz { BOS, KOMUT, ISLE, KONUS }
 
 class OnayIstegi(val soru: String, val sonuc: CompletableDeferred<Boolean>)
 
+/** Uzantı aracı ilk kez (ya da "Sor" modundayken) kullanılmak istendiğinde sorulan izin: "her", "bir" ya da "yok". */
+class AracIzinIstegi(val uzanti: String, val arac: String, val aciklama: String, val sonuc: CompletableDeferred<String>)
+
 /**
  * Uygulamanın beyni (tek örnek): sohbet, dinleme, ses, MCP ve panel durumu. Ön plan servisi yalnızca süreci canlı
  * tutar; arayüz buradaki durumları izler.
@@ -1117,6 +1120,9 @@ object Motor : DinleyiciGeri {
                                         adimYaz(""); islemBitti()
                                     }
                                 }
+                                if (kilitliMi() && ad.startsWith("telefon_") && ad != "telefon_fener" && ad != "telefon_muzik") {
+                                    return@cagir "Telefon kilitli; bu işlem için kullanıcının önce telefonun kilidini açması gerekiyor. Kullanıcıya bunu söyle."
+                                }
                                 if (ad.startsWith("telefon_")) {
                                     if (aktif === kayit) islemEtiket = "Telefon komutu çalışıyor…"
                                     adimYaz("Telefon komutu çalışıyor")
@@ -1133,7 +1139,13 @@ object Motor : DinleyiciGeri {
                                     }
                                 }
                                 val (ist, gercek, bag) = esle[ad] ?: return@cagir "Bilinmeyen araç: $ad"
-                                if (ayarlar.mcpSilmeOnayi && "sil" in gercek.lowercase().split("_")) {
+                                if (kilitliMi()) return@cagir "Telefon kilitli; uzantı araçları kilit açılana kadar kullanılamaz. Kullanıcıya önce kilidi açmasını söyle."
+                                val izinDurumu = ayarlar.baglantilar.firstOrNull { it.id == bag.id }?.izin(gercek) ?: "sor"
+                                if (izinDurumu == "yok") return@cagir "Bu araç kullanıcı tarafından kapatılmış; kullanılamıyor."
+                                if (izinDurumu == "sor") {
+                                    val aciklama = ist.araclar.firstOrNull { it.ad == gercek }?.aciklama.orEmpty()
+                                    if (!aracIzniSor(bag, gercek, aciklama)) return@cagir "Kullanıcı bu aracın kullanılmasına izin vermedi."
+                                } else if (ayarlar.mcpSilmeOnayi && "sil" in gercek.lowercase().split("_")) {
                                     if (!onayIste("“$gercek” aracı çalıştırılsın mı? (silme işlemi)")) {
                                         return@cagir "Kullanıcı bu işlemi onaylamadı."
                                     }
@@ -1517,7 +1529,7 @@ object Motor : DinleyiciGeri {
             if (!b.acik) return@forEachIndexed
             val ist = mcp[b.id] ?: return@forEachIndexed
             for (a in ist.araclar) {
-                if (a.ad in b.kapaliAraclar) continue
+                if (b.izin(a.ad) == "yok") continue
                 val ad = ("m${i}_" + a.ad.replace(Regex("[^A-Za-z0-9_]"), "_")).take(64)
                 liste.add(GeminiArac(ad, a.aciklama, a.sema))
                 esle[ad] = Triple(ist, a.ad, b)
@@ -1536,6 +1548,26 @@ object Motor : DinleyiciGeri {
     }
 
     fun onayCevap(evet: Boolean) { onay?.sonuc?.complete(evet) }
+
+    /** Telefon kilitli mi (kilit ekranı gösteriliyor mu)? */
+    fun kilitliMi(): Boolean = runCatching { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
+
+    var aracIzni by mutableStateOf<AracIzinIstegi?>(null)
+
+    /** Aracın izni "sor" iken kullanıcıya sorar; "her" ya da "yok" seçilirse kalıcı olarak kaydeder. */
+    suspend fun aracIzniSor(b: Baglanti, arac: String, aciklama: String): Boolean {
+        val d = CompletableDeferred<String>()
+        aracIzni = AracIzinIstegi(b.ad, arac, aciklama, d)
+        if (!onde) uygulamayiAc()
+        val c = withTimeoutOrNull(90_000) { d.await() } ?: "yok0"
+        aracIzni = null
+        if (c == "her" || c == "yok") {
+            ayarlar.baglantilar = ayarlar.baglantilar.map { if (it.id == b.id) it.izinVer(arac, c) else it }
+        }
+        return c == "her" || c == "bir"
+    }
+
+    fun aracIzniCevap(c: String) { aracIzni?.sonuc?.complete(c) }
 
     // ───────────── Vosk modelleri ─────────────
 

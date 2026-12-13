@@ -61,7 +61,7 @@ private fun AnaAyarlar(kapat: () -> Unit, git: (String) -> Unit) {
                 Triple("uyan", "Uyandırma ve mikrofon", "Kelimeler, algılama, test, süreler, modeller")
             ),
             listOf(
-                Triple("baglanti", "Bağlantılar", "MCP araçları, onaylar"),
+                Triple("baglanti", "Uzantılar", "Yapay zekanın kullanabildiği dış araçlar"),
                 Triple("panel", "Özellikler ve izinler", "Telefon komutları, sesli uyandırma, izinler")
             ),
         )
