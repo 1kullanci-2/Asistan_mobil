@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +88,13 @@ private fun UzantiSimgesi(b: Baglanti, boyut: androidx.compose.ui.unit.Dp = 38.d
     }
 }
 
+/** Adresi anahtar ya da gizli değer göstermeden yazar: ?… sonrası ve kullanıcı bilgisi gizlenir. */
+private fun gizliAdres(url: String): String = runCatching {
+    val u = android.net.Uri.parse(url)
+    val yol = u.path.orEmpty().let { if (it == "/") "" else it }
+    (u.scheme?.let { "$it://" } ?: "") + u.host.orEmpty() + yol + (if (!u.query.isNullOrEmpty() || u.userInfo != null) "?…" else "")
+}.getOrDefault("••••")
+
 private fun araAdi(ad: String) = ad.replace('_', ' ').replace('-', ' ').trim().replaceFirstChar { it.uppercase() }
 
 private fun izinYazisi(i: String) = when (i) { "her" -> "Her zaman"; "yok" -> "Kullanma"; else -> "Sor" }
@@ -105,7 +113,6 @@ fun SayfaBaglanti(geri: () -> Unit) {
     var secili by remember { mutableStateOf<String?>(null) }
     var form by remember { mutableStateOf<Baglanti?>(null) }   // düzenlenen (null + formAcik=true → yeni)
     var formAcik by remember { mutableStateOf(false) }
-    var silOnay by remember { mutableStateOf(a.mcpSilmeOnayi) }
     val kapsam = rememberCoroutineScope()
 
     fun kaydet(l: List<Baglanti>) { liste = l; a.baglantilar = l }
@@ -133,18 +140,23 @@ fun SayfaBaglanti(geri: () -> Unit) {
             "Uzantılar, yapay zekanın kullanabildiği dış araçlardır (takvim, notlar, müzik gibi). Her aracın için izni sen belirlersin.",
             Modifier.padding(horizontal = 22.dp), color = SolukKrem, fontSize = 13.sp, lineHeight = 18.sp
         )
-        // İnce ekleme kartı
-        val ks = RoundedCornerShape(18.dp)
+        // İnce ekleme kartı: yumuşak degrade, vurgu renginde simge ve "+" düğmesi
+        val ks = RoundedCornerShape(20.dp)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(ks).background(Krem).border(1.dp, KremKoyu, ks)
-                .clickable { form = null; formAcik = true }.padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(ks)
+                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Krem, Vurgu.copy(alpha = 0.22f).compositeOver(Krem))))
+                .border(1.dp, Vurgu.copy(alpha = 0.45f), ks)
+                .clickable { form = null; formAcik = true }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Vurgu.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Simge("baglanti", Vurgu, Modifier.size(22.dp))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Vurgu), contentAlignment = Alignment.Center) {
+                Simge("baglanti", OnVurgu, Modifier.size(22.dp))
             }
-            Text("Uzantı ekle", Modifier.weight(1f), color = MetinKoyu, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Vurgu), contentAlignment = Alignment.Center) { Simge("arti", OnVurgu, Modifier.size(18.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text("Uzantı ekle", color = MetinKoyu, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Yeni bir araç adresi bağla", color = SolukKoyu, fontSize = 12.sp)
+            }
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Visne), contentAlignment = Alignment.Center) { Simge("arti", MetinKrem, Modifier.size(18.dp)) }
         }
         if (liste.isEmpty()) Text("Henüz uzantı yok.", Modifier.padding(horizontal = 22.dp), color = SolukKrem, fontSize = 13.sp)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,11 +180,6 @@ fun SayfaBaglanti(geri: () -> Unit) {
                 }
             }
         }
-        Bolum("Güvenlik") {
-            Anahtarli("Silme işlemlerinde onay iste", "Adında “sil” geçen araçlar, “Her zaman” izni olsa bile çalışmadan önce sorulur.", silOnay) {
-                silOnay = it; a.mcpSilmeOnayi = it
-            }
-        }
     }
 }
 
@@ -189,11 +196,11 @@ private fun UzantiDetay(b0: Baglanti, geri: () -> Unit, duzenle: () -> Unit, kay
 
     SayfaCerceve(b.ad, geri, sag = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Yuzey).clickable { if (!baglaniyor) kapsam.launch { Motor.mcpBaglan(b) } }, contentAlignment = Alignment.Center) {
-                Simge("yenile", MetinKrem, Modifier.size(21.dp).rotate(if (baglaniyor) donus else 0f))
-            }
-            YuvarlakDugme("kalem", tikla = duzenle)
             YuvarlakDugme("cop", tikla = { silSor = true })
+            YuvarlakDugme("kalem", tikla = duzenle)
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Yuzey).clickable { if (!baglaniyor) kapsam.launch { Motor.mcpBaglan(b) } }, contentAlignment = Alignment.Center) {
+                Simge("yenile", MetinKrem, Modifier.size(22.dp).rotate(if (baglaniyor) donus else 0f))
+            }
         }
     }) {
         Column(
@@ -205,7 +212,7 @@ private fun UzantiDetay(b0: Baglanti, geri: () -> Unit, duzenle: () -> Unit, kay
                 UzantiSimgesi(b, 44.dp)
                 Column(Modifier.weight(1f)) {
                     Text("Uzantı adresi", color = SolukKoyu, fontSize = 12.sp)
-                    Text(b.url, color = MetinKoyu, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(gizliAdres(b.url), color = MetinKoyu, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             val bagli = durum?.startsWith("Bağlı") == true
@@ -252,7 +259,7 @@ private fun UzantiDetay(b0: Baglanti, geri: () -> Unit, duzenle: () -> Unit, kay
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (ar.aciklama.isNotBlank()) Text(ar.aciklama.take(200), color = SolukKoyu, fontSize = 12.sp, lineHeight = 16.sp)
-                    listOf("her" to "Her zaman izin ver", "sor" to "Sor", "yok" to "Kullanma").forEach { (kod, yazi) ->
+                    listOfNotNull(if (silmeAraci(ar.ad)) null else "her" to "Her zaman izin ver", "sor" to "Sor", "yok" to "Kullanma").forEach { (kod, yazi) ->
                         val sec = b.izin(ar.ad) == kod
                         val sekil = RoundedCornerShape(50)
                         Box(

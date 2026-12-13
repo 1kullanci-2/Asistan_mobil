@@ -15,9 +15,15 @@ data class Baglanti(
     /** Araç başına izin: "her" (her zaman izin ver), "sor" (her seferinde sor), "yok" (kullanma). Yazılmamışsa "sor". */
     val izinler: Map<String, String> = emptyMap()
 ) {
-    fun izin(arac: String): String = izinler[arac] ?: if (arac in kapaliAraclar) "yok" else "sor"
+    fun izin(arac: String): String {
+        val i = izinler[arac] ?: if (arac in kapaliAraclar) "yok" else "sor"
+        return if (i == "her" && silmeAraci(arac)) "sor" else i   // silme araçları "her zaman" olamaz
+    }
     fun izinVer(arac: String, deger: String) = copy(izinler = izinler + (arac to deger), kapaliAraclar = kapaliAraclar - arac)
 }
+
+/** Adında "sil" geçen (silme işlemi yapan) araçlar için "Her zaman izin ver" seçilemez. */
+fun silmeAraci(ad: String) = "sil" in ad.lowercase().split("_", "-", " ")
 
 /** Ayarlar yalnızca bu telefonda saklanır (uygulamaya özel alan), repoya gitmez. Varsayılanlar PC sürümüyle aynıdır. */
 class Ayarlar(ctx: Context) {

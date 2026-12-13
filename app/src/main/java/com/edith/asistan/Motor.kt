@@ -1145,10 +1145,6 @@ object Motor : DinleyiciGeri {
                                 if (izinDurumu == "sor") {
                                     val aciklama = ist.araclar.firstOrNull { it.ad == gercek }?.aciklama.orEmpty()
                                     if (!aracIzniSor(bag, gercek, aciklama)) return@cagir "Kullanıcı bu aracın kullanılmasına izin vermedi."
-                                } else if (ayarlar.mcpSilmeOnayi && "sil" in gercek.lowercase().split("_")) {
-                                    if (!onayIste("“$gercek” aracı çalıştırılsın mı? (silme işlemi)")) {
-                                        return@cagir "Kullanıcı bu işlemi onaylamadı."
-                                    }
                                 }
                                 islemBasla(gercek, islemAdi(gercek) + " çalışıyor…")
                                 adimYaz("Araç çalışıyor · $gercek")

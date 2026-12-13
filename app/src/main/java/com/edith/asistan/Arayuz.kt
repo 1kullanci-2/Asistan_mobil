@@ -216,9 +216,9 @@ fun AracIzinDiyalogu() {
                 if (o.aciklama.isNotBlank()) Text(o.aciklama.take(160), color = SolukKoyu, fontSize = 12.sp, lineHeight = 16.sp)
                 Spacer(Modifier.height(4.dp))
                 val sekil = RoundedCornerShape(50)
-                listOf(
-                    Triple("her", "Her zaman izin ver", true),
-                    Triple("bir", "Bu seferlik izin ver", false),
+                listOfNotNull(
+                    if (silmeAraci(o.arac)) null else Triple("her", "Her zaman izin ver", true),
+                    Triple("bir", "Bu seferlik izin ver", silmeAraci(o.arac)),
                     Triple("yok0", "İzin verme", false),
                     Triple("yok", "Bir daha kullanma", false)
                 ).forEach { (kod, yazi, vurgulu) ->

@@ -116,12 +116,13 @@ fun Simge(tur: String, renk: Color, mod: Modifier = Modifier) {
                 drawLine(renk, Offset(14f * u, 4f * u), Offset(14f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
                 drawLine(renk, Offset(14f * u, 8.5f * u), Offset(18.5f * u, 8.5f * u), 1.9f * u, StrokeCap.Round)
             }
-            "yenile" -> { // dairesel ok
+            "yenile" -> { // dairesel ok: boşluğun ucunda dolu ok başı
                 val p = Path()
-                p.arcTo(androidx.compose.ui.geometry.Rect(5f * u, 5f * u, 19f * u, 19f * u), -60f, 300f, true)
+                p.arcTo(androidx.compose.ui.geometry.Rect(5f * u, 5f * u, 19f * u, 19f * u), 40f, 280f, true)
                 drawPath(p, renk, style = kalem)
-                drawLine(renk, Offset(17.5f * u, 3.5f * u), Offset(17.8f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
-                drawLine(renk, Offset(17.8f * u, 7.4f * u), Offset(13.9f * u, 7.4f * u), 1.9f * u, StrokeCap.Round)
+                val ok = Path()
+                ok.moveTo(20.4f * u, 9.6f * u); ok.lineTo(15.4f * u, 9.2f * u); ok.lineTo(18.2f * u, 4.9f * u); ok.close()
+                drawPath(ok, renk)
             }
             "paylas" -> { // açık kutu (iki yan çizgi + alt çizgi) ve ortadan yukarı çıkan ok
                 drawLine(renk, Offset(5f * u, 14f * u), Offset(5f * u, 19f * u), 1.9f * u, StrokeCap.Round)
