@@ -6,7 +6,14 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -286,16 +293,97 @@ private fun UzantiDetay(b0: Baglanti, geri: () -> Unit, duzenle: () -> Unit, kay
     )
 }
 
-/** Seçilen resmi küçültüp uygulamanın alanına kaydeder; yolu (filesDir'e göre) döndürür. */
-private fun resmiKaydet(c: android.content.Context, kaynak: android.net.Uri, id: String): String? = runCatching {
-    val bmp = c.contentResolver.openInputStream(kaynak)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return null
-    val olcek = 256f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
-    val k = if (olcek < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * olcek).toInt().coerceAtLeast(1), (bmp.height * olcek).toInt().coerceAtLeast(1), true) else bmp
+/** Seçilen resmi (en çok ~2048 px) açar ve fotoğrafın yönünü düzeltir; resim olarak açılamazsa null. */
+private fun resmiAc(c: android.content.Context, kaynak: android.net.Uri): android.graphics.Bitmap? = runCatching {
+    val sinir = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    c.contentResolver.openInputStream(kaynak)?.use { android.graphics.BitmapFactory.decodeStream(it, null, sinir) }
+    if (sinir.outWidth <= 0 || sinir.outHeight <= 0) return null
+    var ornek = 1
+    while (maxOf(sinir.outWidth, sinir.outHeight) / ornek > 2048) ornek *= 2
+    val bmp = c.contentResolver.openInputStream(kaynak)?.use {
+        android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = ornek })
+    } ?: return null
+    val yon = c.contentResolver.openInputStream(kaynak)?.use {
+        android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+    } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+    val m = android.graphics.Matrix()
+    when (yon) {
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+        else -> return bmp
+    }
+    android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+}.getOrNull()
+
+/** Kırpılmış kare resmi 256 px'e küçültüp yeni bir PNG olarak yazar (yalnızca piksel verisi kalır); yolu (filesDir'e göre) döndürür. */
+private fun resmiKaydet(c: android.content.Context, bmp: android.graphics.Bitmap, id: String): String? = runCatching {
+    val k = android.graphics.Bitmap.createScaledBitmap(bmp, 256, 256, true)
     val yol = "uzanti_resim/$id.png"
     val f = File(c.filesDir, yol).also { it.parentFile?.mkdirs() }
     f.outputStream().use { k.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     yol
 }.getOrNull()
+
+/** Kare kırpma paneli: resmi parmakla kaydır, iki parmakla yakınlaştır; çerçevenin içi kaydedilir. */
+@Composable
+private fun ResimKirpma(bmp: android.graphics.Bitmap, tamam: (android.graphics.Bitmap) -> Unit, vazgec: () -> Unit) {
+    BackHandler { vazgec() }
+    val img = remember(bmp) { bmp.asImageBitmap() }
+    var z by remember { mutableFloatStateOf(1f) }
+    var ox by remember { mutableFloatStateOf(0f) }
+    var oy by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).statusBarsPadding().navigationBarsPadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+            val yogun = with(androidx.compose.ui.platform.LocalDensity.current) { 50.dp.toPx() }
+            val cy = h / 2f - yogun
+            val kare = minOf(w, h) * 0.86f
+            val s0 = kare / minOf(bmp.width, bmp.height)
+            fun kisit() {
+                val sc = s0 * z
+                val mx = ((bmp.width * sc - kare) / 2f).coerceAtLeast(0f)
+                val my = ((bmp.height * sc - kare) / 2f).coerceAtLeast(0f)
+                ox = ox.coerceIn(-mx, mx); oy = oy.coerceIn(-my, my)
+            }
+            Canvas(Modifier.fillMaxSize().pointerInput(kare) {
+                detectTransformGestures { _, pan, zoom, _ -> z = (z * zoom).coerceIn(1f, 6f); ox += pan.x; oy += pan.y; kisit() }
+            }) {
+                val sc = s0 * z
+                val dw = bmp.width * sc
+                val dh = bmp.height * sc
+                drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((w / 2f + ox - dw / 2f).toInt(), (cy + oy - dh / 2f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(dw.toInt(), dh.toInt()))
+                val l = w / 2f - kare / 2f
+                val t = cy - kare / 2f
+                val ort = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f)
+                drawRect(ort, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(w, t))
+                drawRect(ort, androidx.compose.ui.geometry.Offset(0f, t + kare), androidx.compose.ui.geometry.Size(w, h - t - kare))
+                drawRect(ort, androidx.compose.ui.geometry.Offset(0f, t), androidx.compose.ui.geometry.Size(l, kare))
+                drawRect(ort, androidx.compose.ui.geometry.Offset(l + kare, t), androidx.compose.ui.geometry.Size(w - l - kare, kare))
+                val cizgi = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f)
+                for (n in 1..2) {
+                    drawLine(cizgi, androidx.compose.ui.geometry.Offset(l + kare * n / 3f, t), androidx.compose.ui.geometry.Offset(l + kare * n / 3f, t + kare), 1.dp.toPx())
+                    drawLine(cizgi, androidx.compose.ui.geometry.Offset(l, t + kare * n / 3f), androidx.compose.ui.geometry.Offset(l + kare, t + kare * n / 3f), 1.dp.toPx())
+                }
+                drawRect(androidx.compose.ui.graphics.Color.White, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(kare, kare), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Kaydırarak yerleştir, iki parmakla yakınlaştır", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Dugme("Vazgeç", DugmeTuru.IKINCIL, Modifier.weight(1f), vazgec)
+                    Dugme("Tamam", DugmeTuru.BIRINCIL, Modifier.weight(1f)) {
+                        val sc = s0 * z
+                        val sol = (bmp.width / 2f + (-kare / 2f - ox) / sc).toInt().coerceIn(0, bmp.width - 1)
+                        val ust = (bmp.height / 2f + (-kare / 2f - oy) / sc).toInt().coerceIn(0, bmp.height - 1)
+                        val boy = (kare / sc).toInt().coerceAtLeast(1).coerceAtMost(minOf(bmp.width - sol, bmp.height - ust))
+                        tamam(android.graphics.Bitmap.createBitmap(bmp, sol, ust, boy, boy))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** Tam ekran: uzantı ekleme ya da düzenleme. Anahtar yazılırsa "Authorization: Bearer …" olarak gönderilir. */
 @Composable
@@ -314,12 +402,25 @@ private fun UzantiFormu(mevcut: Baglanti?, kapat: () -> Unit, kaydet: (Baglanti)
     var urlHata by remember { mutableStateOf(false) }
     var sonuc by remember { mutableStateOf<String?>(null) }
     val kapsam = rememberCoroutineScope()
+    var kirpilacak by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var resimHata by remember { mutableStateOf<String?>(null) }
     val secici = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
-        if (u != null) { resmiKaydet(ctx, u, kimlik)?.let { resim = it; resimSurum++ } }
+        if (u != null) {
+            val b = resmiAc(ctx, u)
+            if (b == null) resimHata = "Bu dosya resim olarak açılamadı." else { resimHata = null; kirpilacak = b }
+        }
     }
     fun baslikYap(): String {
         val t = anahtar.trim()
         return if (t.isBlank()) "" else if (t.contains(":")) t else "Authorization: Bearer $t"
+    }
+    kirpilacak?.let { b ->
+        ResimKirpma(b, { k ->
+            val yol = resmiKaydet(ctx, k, kimlik)
+            if (yol == null) resimHata = "Resim kaydedilemedi." else { resim = yol; resimSurum++; resimHata = null }
+            kirpilacak = null
+        }, { kirpilacak = null })
+        return
     }
     SayfaCerceve(if (mevcut == null) "Uzantı ekle" else "Uzantıyı düzenle", kapat) {
         Bolum("Uzantı bilgileri", "Uzantının adresi genellikle https://…/mcp biçimindedir.") {
@@ -330,6 +431,7 @@ private fun UzantiFormu(mevcut: Baglanti?, kapat: () -> Unit, kaydet: (Baglanti)
                     if (resim.isNotBlank()) Dugme("Resmi kaldır", DugmeTuru.IKINCIL) { File(ctx.filesDir, resim).delete(); resim = ""; resimSurum++ }
                 }
             }
+            resimHata?.let { Text(it, color = Hata, fontSize = 12.sp) }
             Text("Ad", color = SolukKoyu, fontSize = 12.sp)
             Alan(ad, { ad = it; adHata = false }, "Kartta görünecek ad")
             if (adHata) Text("Uzantı adı gerekli.", color = Hata, fontSize = 12.sp)
